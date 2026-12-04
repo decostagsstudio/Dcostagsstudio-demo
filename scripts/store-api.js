@@ -38,12 +38,33 @@ const DCOSTA_CATEGORY_LABELS = {
   bags: "Bolsos",
 };
 
+// Folder that contains /assets, worked out from this script's own URL so that
+// photos load both from a web server and when index.html is opened by double-click.
+const DCOSTA_ASSET_ROOT = (() => {
+  try {
+    return new URL("../", document.currentScript?.src || window.location.href).href;
+  } catch {
+    return "/";
+  }
+})();
+
+function assetUrl(source) {
+  if (typeof source !== "string") return source;
+  if (source.startsWith("/assets/")) return DCOSTA_ASSET_ROOT + source.slice(1);
+  if (source.startsWith("assets/")) return DCOSTA_ASSET_ROOT + source;
+  return source;
+}
+
+function localPhotoSet(prefix, count) {
+  return Array.from({ length: count }, (_, i) => `/assets/photos/${prefix}-${String(i + 1).padStart(2, "0")}.jpg`);
+}
+
 const DCOSTA_CATEGORY_IMAGES = {
-  men: ["/assets/photos/men-01.jpg", "/assets/photos/men-02.jpg"],
-  women: ["/assets/photos/women-01.jpg", "/assets/photos/women-02.jpg"],
-  wallets: ["/assets/photos/wallets-01.jpg", "/assets/photos/wallets-02.jpg"],
-  bags: ["/assets/photos/bags-01.jpg", "/assets/photos/bags-02.jpg"],
-  default: ["/assets/photos/women-01.jpg"],
+  men: localPhotoSet("men", 10),
+  women: localPhotoSet("women", 10),
+  wallets: localPhotoSet("wallets", 5),
+  bags: localPhotoSet("bags", 10),
+  default: localPhotoSet("women", 10),
 };
 
 function isDemoExternalImage(source = "") {
@@ -52,22 +73,48 @@ function isDemoExternalImage(source = "") {
 
 function fallbackImageForCategory(category, index = 0) {
   const images = DCOSTA_CATEGORY_IMAGES[category] || DCOSTA_CATEGORY_IMAGES.default;
-  return images[index % images.length];
+  return assetUrl(images[Math.abs(index) % images.length]);
 }
 
 function normalizeImageSource(source, category, index = 0) {
   if (!source || isDemoExternalImage(source)) {
     return fallbackImageForCategory(category, index);
   }
-  return source;
+  return assetUrl(source);
 }
 
+// Position of a product inside its category ("women-3" -> 2), so each product
+// gets its own photo instead of all sharing the first one.
+function productPhotoIndex(product) {
+  const match = String(product?.id || "").match(/-(\d+)$/);
+  if (match) return Number(match[1]) - 1;
+  return [...String(product?.name || "")].reduce((sum, char) => sum + char.charCodeAt(0), 0);
+}
+
+function photoCandidatesFor(image) {
+  const fallback = image.dataset.fallbackSrc || "";
+  const category = Object.keys(DCOSTA_CATEGORY_IMAGES).find((key) => fallback.includes(`/photos/${key}-`)) || "default";
+  return [fallback, ...DCOSTA_CATEGORY_IMAGES[category], ...DCOSTA_CATEGORY_IMAGES.default]
+    .filter(Boolean)
+    .map(assetUrl);
+}
+
+// When a photo fails, try other photos of the same category; if none load,
+// drop the broken image and let the page show a clean placeholder.
 window.addEventListener("error", (event) => {
   const image = event.target;
-  if (!(image instanceof HTMLImageElement)) return;
-  const fallback = image.dataset.fallbackSrc || "/assets/photos/women-01.jpg";
-  if (image.getAttribute("src") === fallback) return;
-  image.src = fallback;
+  if (!(image instanceof HTMLImageElement) || image.dataset.noFallback !== undefined) return;
+  const tried = new Set((image.dataset.triedSrcs || "").split("|").filter(Boolean));
+  tried.add(image.src);
+  const next = photoCandidatesFor(image).find((candidate) => !tried.has(new URL(candidate, window.location.href).href));
+  if (next) {
+    image.dataset.triedSrcs = [...tried].join("|");
+    image.src = next;
+    return;
+  }
+  image.removeAttribute("src");
+  image.classList.add("is-missing");
+  image.closest(".card-media, .product-media, .cart-item, .favorite-item, .search-result, .related-card")?.classList.add("has-missing-image");
 }, true);
 
 function buildSizeStock(product) {
@@ -87,15 +134,16 @@ function buildSizeStock(product) {
 
 function normalizeProduct(product, category = product?.category) {
   const normalizedCategory = category || product?.category || "default";
-  const image = normalizeImageSource(product?.image, normalizedCategory, 0);
+  const photoIndex = productPhotoIndex(product);
+  const image = normalizeImageSource(product?.image, normalizedCategory, photoIndex);
   const sourceImages = Array.isArray(product?.images) && product.images.length ? product.images : [image];
   return {
     ...product,
     category: normalizedCategory,
     categoryLabel: product?.categoryLabel || DCOSTA_CATEGORY_LABELS[normalizedCategory] || normalizedCategory || "",
     image,
-    images: sourceImages.map((source, index) => normalizeImageSource(source, normalizedCategory, index)),
-    fallbackImage: fallbackImageForCategory(normalizedCategory),
+    images: sourceImages.map((source, index) => normalizeImageSource(source, normalizedCategory, photoIndex + index)),
+    fallbackImage: fallbackImageForCategory(normalizedCategory, photoIndex + 1),
     sizes: Array.isArray(product?.sizes) ? product.sizes : [],
     sizeStock: buildSizeStock(product),
   };

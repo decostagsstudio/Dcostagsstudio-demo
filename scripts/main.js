@@ -85,27 +85,10 @@ function getAvailableUnits(product, size) {
   return Math.max(0, Number(sizeStock[String(size)] || 0));
 }
 
-function canAccessAdminFromStore() {
-  const session = readJsonStorage("dcosta-client-session", null);
-  if (!session?.email) return false;
-  const users = readJsonStorage("dcosta-admin-users", []);
-  const user = users.find((u) => u.active && String(u.email || "").toLowerCase() === String(session.email).toLowerCase());
-  if (!user) return false;
-  const p = user.permissions || {};
-  return Boolean(
-    p.canManageUsers ||
-    p.canConfig ||
-    p.canEditProducts ||
-    p.canEditOrders ||
-    p.canViewBilling ||
-    p.canDelete ||
-    p.canBulkPrice
-  );
-}
-
+// The admin panel is protected by its own login, so the footer link is always shown.
 function refreshAdminAccessLink() {
   if (!adminAccessLink) return;
-  adminAccessLink.hidden = !canAccessAdminFromStore();
+  adminAccessLink.hidden = false;
 }
 
 function readMarketingSettings() {
@@ -117,29 +100,26 @@ function readMarketingSettings() {
   }
 }
 
-function createProductCard(product, options = {}) {
+function isFavorite(product) {
+  return favorites.some((item) => item.name === product.name);
+}
+
+function createProductCard(product) {
   const card = document.createElement("article");
   card.className = "card";
-  if (options.pseudo3d) {
-    card.classList.add("card--pseudo-3d");
-  }
   card.dataset.productName = product.name;
   card.tabIndex = 0;
   card.setAttribute("role", "link");
   card.setAttribute("aria-label", `Abrir ${product.name}`);
   card.innerHTML = `
-    <button class="like-button" type="button" aria-label="Me gusta ${product.name}"></button>
     <div class="card-media">
-      <img src="${product.image}" alt="${product.name}" data-fallback-src="${product.fallbackImage || "/assets/photos/women-01.jpg"}">
-      <span class="product-badge">${product.badge || "Disponible"}</span>
+      <img src="${product.image}" alt="${product.name}" loading="lazy" data-fallback-src="${product.fallbackImage || "/assets/photos/women-01.jpg"}">
+      ${product.badge && !/disponible/i.test(product.badge) ? `<span class="product-badge">${product.badge}</span>` : ""}
     </div>
     <div class="card-content">
       <h3>${product.name}</h3>
+      <button class="like-button${isFavorite(product) ? " is-liked" : ""}" type="button" aria-label="Guardar ${product.name} en favoritos"></button>
       <p>${formatter.format(displayPrice(product))}</p>
-      <div class="product-meta">
-        <span>${product.color || "Neutro"}</span>
-        <span>${product.stock || "Disponible"}</span>
-      </div>
     </div>
   `;
 
@@ -163,10 +143,6 @@ function createProductCard(product, options = {}) {
     }
   });
 
-  if (options.pseudo3d) {
-    attachPseudo3D(card);
-  }
-
   return card;
 }
 
@@ -175,16 +151,10 @@ function renderProducts() {
   womensContainer.innerHTML = "";
   walletContainer.innerHTML = "";
   bagContainer.innerHTML = "";
-  let pseudo3dApplied = false;
 
   function appendCategoryProducts(container, category) {
     visibleProducts().filter((product) => product.category === category).forEach((product) => {
-      const usePseudo3d = !pseudo3dApplied && Boolean(product.image);
-      const card = createProductCard(product, { pseudo3d: usePseudo3d });
-      if (usePseudo3d) {
-        pseudo3dApplied = true;
-      }
-      container.appendChild(card);
+      container.appendChild(createProductCard(product));
     });
   }
 
@@ -259,43 +229,6 @@ async function addToCart(product) {
   showToast(`${product.name} - talla ${selectedSize} añadido a la bolsa.`);
 }
 
-function attachPseudo3D(card) {
-  let frame = 0;
-
-  function reset() {
-    card.style.removeProperty("--tilt-x");
-    card.style.removeProperty("--tilt-y");
-    card.style.removeProperty("--shine-x");
-    card.style.removeProperty("--shine-y");
-  }
-
-  function update(clientX, clientY) {
-    const rect = card.getBoundingClientRect();
-    if (!rect.width || !rect.height) return;
-
-    const x = (clientX - rect.left) / rect.width;
-    const y = (clientY - rect.top) / rect.height;
-    const tiltY = (x - 0.5) * 13;
-    const tiltX = (0.5 - y) * 11;
-
-    cancelAnimationFrame(frame);
-    frame = requestAnimationFrame(() => {
-      card.style.setProperty("--tilt-x", `${tiltX.toFixed(2)}deg`);
-      card.style.setProperty("--tilt-y", `${tiltY.toFixed(2)}deg`);
-      card.style.setProperty("--shine-x", `${(x * 100).toFixed(1)}%`);
-      card.style.setProperty("--shine-y", `${(y * 100).toFixed(1)}%`);
-    });
-  }
-
-  card.addEventListener("pointermove", (event) => {
-    if (event.pointerType === "touch") return;
-    update(event.clientX, event.clientY);
-  });
-  card.addEventListener("pointerleave", reset);
-  card.addEventListener("pointercancel", reset);
-  card.addEventListener("blur", reset);
-}
-
 async function toggleFavorite(product, button) {
   const existingIndex = favorites.findIndex((item) => item.name === product.name);
 
@@ -333,7 +266,7 @@ function renderFavorites() {
             ${item.sizes.map((size) => `<option value="${size}" ${size === (item.selectedSize || item.sizes[0]) ? "selected" : ""}>${size}</option>`).join("")}
           </select>
         </label>
-        <button class="favorite-to-cart" type="button" data-index="${index}" aria-label="Añadir ${item.name} a la bolsa"></button>
+        <button class="favorite-to-cart" type="button" data-index="${index}" aria-label="Añadir ${item.name} a la bolsa">Añadir</button>
         <button class="remove-favorite" type="button" data-index="${index}" aria-label="Eliminar ${item.name} de favoritos">Eliminar</button>
       </div>
     `,
@@ -469,17 +402,13 @@ function renderSearchResults(query = "") {
 }
 
 function openSearchPanel() {
-  searchPanel.classList.add("is-open");
-  searchPanel.setAttribute("aria-hidden", "false");
-  searchButton.setAttribute("aria-expanded", "true");
+  setOverlay(searchPanel, searchButton, true);
   searchInput.focus();
   renderSearchResultsEnhanced(searchInput.value);
 }
 
 function closeSearchPanel() {
-  searchPanel.classList.remove("is-open");
-  searchPanel.setAttribute("aria-hidden", "true");
-  searchButton.setAttribute("aria-expanded", "false");
+  setOverlay(searchPanel, searchButton, false);
 }
 
 function renderSearchResultsEnhanced(query = "") {
@@ -572,8 +501,8 @@ function renderCart() {
       <div class="cart-item">
         <img src="${item.image}" alt="${item.name}" data-fallback-src="${item.fallbackImage || "/assets/photos/women-01.jpg"}">
         <span class="cart-item-info">
-          ${item.name} x${item.quantity}
-          <small>Talla: ${item.size}</small>
+          ${item.name}
+          <small>Talla ${item.size}</small>
         </span>
         <strong>${formatter.format(item.price * item.quantity)}</strong>
         <div class="quantity-controls" aria-label="Cantidad de ${item.name}">
@@ -714,45 +643,53 @@ searchPanel.addEventListener("click", (event) => {
   }
 });
 
-cartButton.addEventListener("click", () => {
-  checkout.classList.add("is-open");
-  checkout.setAttribute("aria-hidden", "false");
-  cartButton.setAttribute("aria-expanded", "true");
+function syncOverlayLock() {
+  const anyOpen = document.querySelector(".search-panel.is-open, .drawer.is-open, .side-menu.is-open");
+  document.documentElement.classList.toggle("has-overlay", Boolean(anyOpen));
+}
+
+function setOverlay(panel, trigger, open) {
+  if (!panel) return;
+  panel.classList.toggle("is-open", open);
+  panel.setAttribute("aria-hidden", String(!open));
+  trigger?.setAttribute("aria-expanded", String(open));
+  syncOverlayLock();
+}
+
+function bindOverlay(panel, trigger, closeButton) {
+  trigger?.addEventListener("click", () => setOverlay(panel, trigger, true));
+  closeButton?.addEventListener("click", () => setOverlay(panel, trigger, false));
+  panel?.addEventListener("click", (event) => {
+    if (event.target === panel) setOverlay(panel, trigger, false);
+  });
+}
+
+const sideMenu = document.querySelector("#side-menu");
+const menuButton = document.querySelector("#menu-button");
+const closeMenu = document.querySelector("#close-menu");
+
+bindOverlay(checkout, cartButton, closeCheckout);
+bindOverlay(favoritesPanel, favoritesButton, closeFavorites);
+bindOverlay(sideMenu, menuButton, closeMenu);
+
+sideMenu?.querySelectorAll("[data-menu-link]").forEach((link) => {
+  link.addEventListener("click", () => setOverlay(sideMenu, menuButton, false));
 });
 
-closeCheckout.addEventListener("click", () => {
-  checkout.classList.remove("is-open");
-  checkout.setAttribute("aria-hidden", "true");
-  cartButton.setAttribute("aria-expanded", "false");
+document.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape") return;
+  closeSearchPanel();
+  setOverlay(checkout, cartButton, false);
+  setOverlay(favoritesPanel, favoritesButton, false);
+  setOverlay(sideMenu, menuButton, false);
 });
 
-checkout.addEventListener("click", (event) => {
-  if (event.target === checkout) {
-    checkout.classList.remove("is-open");
-    checkout.setAttribute("aria-hidden", "true");
-    cartButton.setAttribute("aria-expanded", "false");
-  }
-});
+function updateHeaderState() {
+  document.body.classList.toggle("is-scrolled", window.scrollY > 40);
+}
 
-favoritesButton.addEventListener("click", () => {
-  favoritesPanel.classList.add("is-open");
-  favoritesPanel.setAttribute("aria-hidden", "false");
-  favoritesButton.setAttribute("aria-expanded", "true");
-});
-
-closeFavorites.addEventListener("click", () => {
-  favoritesPanel.classList.remove("is-open");
-  favoritesPanel.setAttribute("aria-hidden", "true");
-  favoritesButton.setAttribute("aria-expanded", "false");
-});
-
-favoritesPanel.addEventListener("click", (event) => {
-  if (event.target === favoritesPanel) {
-    favoritesPanel.classList.remove("is-open");
-    favoritesPanel.setAttribute("aria-hidden", "true");
-    favoritesButton.setAttribute("aria-expanded", "false");
-  }
-});
+window.addEventListener("scroll", updateHeaderState, { passive: true });
+updateHeaderState();
 
 discoverButton.addEventListener("click", () => {
   document.querySelector("#mujer").scrollIntoView({ behavior: "smooth" });
