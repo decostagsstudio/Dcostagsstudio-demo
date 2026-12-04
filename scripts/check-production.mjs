@@ -82,7 +82,7 @@ function parseRuntimeConfig(text) {
 }
 
 await checkText(`${frontendUrl}/`, "Frontend publico", (text) =>
-  text.includes("DCOSTA GS STUDIO") || "no aparece la marca",
+  text.includes("DeCosta GS") || "no aparece la marca",
 );
 
 await checkText(`${frontendUrl}/legal.html`, "Aviso legal publicado", (text) =>

@@ -2123,7 +2123,7 @@ function renderConfiguracion() {
     return;
   }
   const config = load("dcosta-admin-config", {
-    businessName: "DCOSTA GS STUDIO",
+    businessName: "DeCosta GS",
     legalName: "DCOSTA GS STUDIO S.L.",
     taxId: "B00000000",
     managerName: "Gerencia General",

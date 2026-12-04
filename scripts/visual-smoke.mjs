@@ -348,7 +348,7 @@ async function runVisualFlow(cdp, baseUrl) {
   await cdp.send("Page.reload");
   await waitFor(cdp, "document.querySelectorAll('.card').length >= 30", "catalogo de tienda");
 
-  await expect(cdp, "document.querySelector('.overlay h1')?.textContent.includes('DCOSTA')", "Home: hero visible");
+  await expect(cdp, "document.querySelector('.overlay h1')?.textContent.toUpperCase().includes('COSTA')", "Home: hero visible");
   await expect(cdp, "document.querySelectorAll('#womens-products .card').length > 0 && document.querySelectorAll('#mens-products .card').length > 0", "Home: productos mujer y hombre renderizados");
   await expect(cdp, "document.querySelectorAll('#wallet-products .card').length > 0 && document.querySelectorAll('#bag-products .card').length > 0", "Home: accesorios renderizados");
   await screenshot(cdp, "01-home-desktop");
