@@ -135,7 +135,7 @@ function lockSession(reason) {
   saveSessionState({
     ...state,
     isAuthenticated: false,
-    lockedReason: reason || "Sesion bloqueada",
+    lockedReason: reason || "Sesión bloqueada",
   });
 }
 
@@ -1000,7 +1000,7 @@ async function renderProductos() {
   view.innerHTML = `
     <article class="card">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;">
-        <h2>Gestion de productos <span class="muted-inline">(${filtered.length}/${products.length})</span></h2>
+        <h2>Gestión de productos <span class="muted-inline">(${filtered.length}/${products.length})</span></h2>
         <div class="table-actions">
           <button id="btn-export-products" class="btn btn-soft">Exportar CSV</button>
           <button id="btn-template-products" class="btn btn-soft">Plantilla CSV</button>
@@ -1010,9 +1010,9 @@ async function renderProductos() {
         </div>
       </div>
       <div class="toolbar">
-        <input id="product-search" placeholder="Buscar por nombre, categoria o color" value="${escapeHtml(route.q)}">
+        <input id="product-search" placeholder="Buscar por nombre, categoría o color" value="${escapeHtml(route.q)}">
         <select id="product-category">
-          <option value="all" ${route.category === "all" ? "selected" : ""}>Todas las categorias</option>
+          <option value="all" ${route.category === "all" ? "selected" : ""}>Todas las categorías</option>
           ${Object.entries(labels).map(([value, label]) => `<option value="${value}" ${route.category === value ? "selected" : ""}>${label}</option>`).join("")}
         </select>
         <select id="product-sort">
@@ -1036,7 +1036,7 @@ async function renderProductos() {
                   <span>Producto</span>
                 </div>
               </th>
-              <th>Ref</th><th>Categoria</th><th>Precio</th><th>Uds</th><th>Tallas</th><th>Estado</th><th>Acciones</th>
+              <th>Ref</th><th>Categoría</th><th>Precio</th><th>Uds</th><th>Tallas</th><th>Estado</th><th>Acciones</th>
             </tr>
           </thead>
           <tbody>
@@ -1082,14 +1082,14 @@ async function renderProductos() {
           </select>
           <button id="bulk-apply-status" class="btn btn-soft" ${selectedProducts.size ? "" : "disabled"}>Aplicar estado</button>
           <select id="bulk-category" class="inline-select" style="width:180px;">
-            <option value="">Cambiar categoria</option>
+            <option value="">Cambiar categoría</option>
             ${Object.entries(labels).map(([value, label]) => `<option value="${value}">${label}</option>`).join("")}
           </select>
-          <button id="bulk-apply-category" class="btn btn-soft" ${selectedProducts.size ? "" : "disabled"}>Aplicar categoria</button>
+          <button id="bulk-apply-category" class="btn btn-soft" ${selectedProducts.size ? "" : "disabled"}>Aplicar categoría</button>
           <input id="bulk-price" class="inline-input" style="width:110px;" type="number" step="0.1" placeholder="% precio" ${permissions.canBulkPrice ? "" : "disabled"}>
           <button id="bulk-apply-price" class="btn btn-soft" ${(selectedProducts.size && permissions.canBulkPrice) ? "" : "disabled"}>Ajustar %</button>
           <button id="bulk-delete" class="btn btn-danger" ${(selectedProducts.size && permissions.canDelete) ? "" : "disabled"}>Eliminar seleccionados</button>
-          <button id="bulk-clear" class="btn btn-soft" ${selectedProducts.size ? "" : "disabled"}>Limpiar seleccion</button>
+          <button id="bulk-clear" class="btn btn-soft" ${selectedProducts.size ? "" : "disabled"}>Limpiar selección</button>
         </div>
       </div>
       <div class="bulkbar">
@@ -1118,7 +1118,7 @@ async function renderProductos() {
         </table>
       </div>
       <div class="pagination">
-        <p class="muted">Pagina ${currentPage} de ${totalPages}</p>
+        <p class="muted">Página ${currentPage} de ${totalPages}</p>
         <div class="pagination-controls">
           <button class="btn btn-soft" id="prev-page" ${currentPage <= 1 ? "disabled" : ""}>Anterior</button>
           <select id="page-size" class="inline-select" style="width:90px;">
@@ -1457,7 +1457,7 @@ function showProductForm(product, products) {
       <div class="field"><label>Referencia</label><input name="reference" value="${escapeHtml(productRef(draft))}"></div>
       <div class="field"><label>Nombre</label><input name="name" required value="${escapeHtml(draft.name)}"></div>
       <div class="field">
-        <label>Categoria</label>
+        <label>Categoría</label>
         <select name="category">
           <option value="women" ${draft.category === "women" ? "selected" : ""}>Mujer</option>
           <option value="men" ${draft.category === "men" ? "selected" : ""}>Hombre</option>
@@ -1476,13 +1476,13 @@ function showProductForm(product, products) {
       <div class="field"><label>Destacado</label><select name="isFeatured"><option value="false" ${draft.isFeatured ? "" : "selected"}>No</option><option value="true" ${draft.isFeatured ? "selected" : ""}>Si</option></select></div>
       <div class="field full"><label>Tallas y cantidad (ej: S:5, M:3, L:0)</label><input name="sizeStock" value="${escapeHtml(formatSizeStock(draftSizeStock))}"></div>
       <div class="field full"><label>Imagen principal (URL)</label><input name="image" value="${escapeHtml(draft.image || "")}"></div>
-      <div class="field full"><label>Imagenes extra (URL separadas por |)</label><input name="images" value="${escapeHtml(formatImagesInput(draft.images || []))}"></div>
-      <div class="field full"><label>Subir imagenes a Cloudinary</label><input name="imageFiles" type="file" accept="image/jpeg,image/png,image/webp" multiple></div>
-      <div class="field full"><label>Descripcion</label><textarea name="description">${escapeHtml(draft.description || "")}</textarea></div>
+      <div class="field full"><label>Imágenes extra (URL separadas por |)</label><input name="images" value="${escapeHtml(formatImagesInput(draft.images || []))}"></div>
+      <div class="field full"><label>Subir imágenes a Cloudinary</label><input name="imageFiles" type="file" accept="image/jpeg,image/png,image/webp" multiple></div>
+      <div class="field full"><label>Descripción</label><textarea name="description">${escapeHtml(draft.description || "")}</textarea></div>
       <div class="field full"><label>Cuidados</label><textarea name="care">${escapeHtml(draft.care || "")}</textarea></div>
       ${!isEdit ? `
       <div class="field">
-        <label>Publicacion</label>
+        <label>Publicación</label>
         <select name="publishMode" id="publish-mode">
           <option value="immediate">Inmediata</option>
           <option value="scheduled">Programada</option>
@@ -1646,7 +1646,7 @@ function renderChart(canvasId, points) {
   const chartH = h - pad.top - pad.bottom;
 
   ctx.clearRect(0, 0, w, h);
-  ctx.strokeStyle = "#e2e8f0";
+  ctx.strokeStyle = "#ececec";
   ctx.lineWidth = 1;
   for (let i = 0; i <= 4; i += 1) {
     const y = pad.top + (chartH / 4) * i;
@@ -1656,8 +1656,8 @@ function renderChart(canvasId, points) {
     ctx.stroke();
   }
 
-  ctx.strokeStyle = "#2563eb";
-  ctx.lineWidth = 2;
+  ctx.strokeStyle = "#000000";
+  ctx.lineWidth = 1.5;
   ctx.beginPath();
   points.forEach((p, i) => {
     const x = pad.left + (chartW / Math.max(points.length - 1, 1)) * i;
@@ -1667,7 +1667,7 @@ function renderChart(canvasId, points) {
   });
   ctx.stroke();
 
-  ctx.fillStyle = "#2563eb";
+  ctx.fillStyle = "#000000";
   points.forEach((p, i) => {
     const x = pad.left + (chartW / Math.max(points.length - 1, 1)) * i;
     const y = pad.top + chartH - (p.amount / max) * chartH;
@@ -1676,8 +1676,8 @@ function renderChart(canvasId, points) {
     ctx.fill();
   });
 
-  ctx.fillStyle = "#64748b";
-  ctx.font = "12px Inter, Segoe UI, Arial, sans-serif";
+  ctx.fillStyle = "#8a8a8a";
+  ctx.font = "10px \"Helvetica Neue\", Helvetica, Arial, sans-serif";
   points.forEach((p, i) => {
     const x = pad.left + (chartW / Math.max(points.length - 1, 1)) * i;
     ctx.fillText(p.label, x - 10, h - 10);
@@ -1715,12 +1715,12 @@ async function renderInicio() {
     <section class="two-col">
       ${permissions.canViewBilling ? `
       <article class="card">
-        <h2>Ventas por ${getSalesMode() === "meses" ? "mes" : "dia"}</h2>
+        <h2>Ventas por ${getSalesMode() === "meses" ? "mes" : "día"}</h2>
         <div class="chart-wrap"><canvas id="sales-chart"></canvas></div>
       </article>` : ""}
       ${permissions.canEditOrders ? `
       <article class="card">
-        <h2>Resumen estados</h2>
+        <h2>Resumen de estados</h2>
         <div class="list">
           ${STATUS.map((status) => `<div class="list-row"><span>${status}</span><strong>${orders.filter((o) => o.status === status).length}</strong></div>`).join("")}
         </div>
@@ -1743,10 +1743,10 @@ async function renderInicio() {
       <div class="table-actions" style="margin-bottom:12px;">
         <button id="switch-user-btn" class="btn btn-soft">Entrar con este usuario</button>
       </div>
-      <p class="muted" style="margin-bottom:12px;">Sesion activa: ${escapeHtml(currentUser?.name || "-")} (${escapeHtml(currentUser?.role || "-")}).</p>
+      <p class="muted" style="margin-bottom:12px;">Sesión activa: ${escapeHtml(currentUser?.name || "-")} (${escapeHtml(currentUser?.role || "-")}).</p>
     </article>
     ${permissions.canEditOrders ? `<article class="card">
-      <h2>Ultimos pedidos</h2>
+      <h2>Últimos pedidos</h2>
       ${renderOrdersTable(orders.slice(0, 5))}
     </article>` : ""}
   `;
@@ -2021,7 +2021,7 @@ async function renderFacturacion() {
   const impuestos = ingresos * config.taxRate;
   const neto = ingresos - impuestos;
 
-  routeTitle.textContent = "Facturacion";
+  routeTitle.textContent = "Facturación";
   view.innerHTML = `
     <section class="kpi-grid">
       <article class="card"><p class="kpi-label">Ingresos</p><p class="kpi-value">${formatter.format(ingresos)}</p></article>
@@ -2030,7 +2030,7 @@ async function renderFacturacion() {
       <article class="card"><p class="kpi-label">Pedidos del periodo</p><p class="kpi-value">${scopedOrders.length}</p></article>
     </section>
     <article class="card">
-      <h2>Parametros de facturacion</h2>
+      <h2>Parámetros de facturación</h2>
       <form id="invoice-form" class="form-grid">
         <div class="field">
           <label for="billing-period">Periodo</label>
@@ -2095,7 +2095,7 @@ async function renderInventario() {
       <h2>Stock simulado</h2>
       <div class="table-wrap">
         <table>
-          <thead><tr><th>Ref</th><th>Producto</th><th>Categoria</th><th>Precio</th><th>Uds</th><th>Tallas</th><th>Estado</th></tr></thead>
+          <thead><tr><th>Ref</th><th>Producto</th><th>Categoría</th><th>Precio</th><th>Uds</th><th>Tallas</th><th>Estado</th></tr></thead>
           <tbody>
             ${products.slice(0, 20).map((p) => `
               <tr>
@@ -2118,7 +2118,7 @@ async function renderInventario() {
 function renderConfiguracion() {
   const permissions = getPermissions();
   if (!permissions.canConfig) {
-    routeTitle.textContent = "Configuracion";
+    routeTitle.textContent = "Configuración";
     view.innerHTML = `<article class="card"><h2>Sin permisos</h2><p class="muted">Tu rol actual no permite editar configuracion.</p></article>`;
     return;
   }
@@ -2138,17 +2138,17 @@ function renderConfiguracion() {
     returnPolicyDays: "14",
     notes: "Configuracion simulada preparada para API real.",
   });
-  routeTitle.textContent = "Configuracion";
+  routeTitle.textContent = "Configuración";
   view.innerHTML = `
     <article class="card">
-      <h2>Configuracion general</h2>
+      <h2>Configuración general</h2>
       <form id="config-form" class="form-grid">
         <div class="field">
           <label for="business-name">Nombre comercial</label>
           <input id="business-name" name="businessName" value="${config.businessName}">
         </div>
         <div class="field">
-          <label for="legal-name">Razon social</label>
+          <label for="legal-name">Razón social</label>
           <input id="legal-name" name="legalName" value="${config.legalName}">
         </div>
         <div class="field">
@@ -2164,7 +2164,7 @@ function renderConfiguracion() {
           <input id="email" name="email" value="${config.email}">
         </div>
         <div class="field">
-          <label for="phone">Telefono</label>
+          <label for="phone">Teléfono</label>
           <input id="phone" name="phone" value="${config.phone}">
         </div>
         <div class="field">
@@ -2188,11 +2188,11 @@ function renderConfiguracion() {
           <input id="order-prefix" name="orderPrefix" value="${config.orderPrefix}">
         </div>
         <div class="field full">
-          <label for="payment-methods">Metodos de pago</label>
+          <label for="payment-methods">Métodos de pago</label>
           <input id="payment-methods" name="paymentMethods" value="${config.paymentMethods}">
         </div>
         <div class="field full">
-          <label for="shipping-methods">Metodos de envio</label>
+          <label for="shipping-methods">Métodos de envío</label>
           <input id="shipping-methods" name="shippingMethods" value="${config.shippingMethods}">
         </div>
         <div class="field">
@@ -2208,7 +2208,7 @@ function renderConfiguracion() {
           <textarea id="notes" name="notes">${config.notes}</textarea>
         </div>
         <div style="display:flex;justify-content:flex-end;gap:8px;grid-column:1/-1;">
-          <button class="btn" type="submit">Guardar configuracion</button>
+          <button class="btn" type="submit">Guardar configuración</button>
         </div>
       </form>
     </article>
@@ -2266,14 +2266,14 @@ async function renderAuditoria() {
   const products = await getProducts();
   const existingKeys = new Set(products.map((product) => productKey(product)));
   const deletedItems = getDeletedProductAuditItems(logs);
-  routeTitle.textContent = "Auditoria";
+  routeTitle.textContent = "Auditoría";
   view.innerHTML = `
     <article class="card">
       <h2>Productos eliminados recuperables</h2>
       <p class="muted" style="margin-bottom:12px;">Cuando elimines productos desde admin, apareceran aqui para poder anadirlos otra vez al catalogo.</p>
       <div class="table-wrap">
         <table>
-          <thead><tr><th>Fecha baja</th><th>Producto</th><th>Ref</th><th>Categoria</th><th>Estado</th><th>Accion</th></tr></thead>
+          <thead><tr><th>Fecha baja</th><th>Producto</th><th>Ref</th><th>Categoría</th><th>Estado</th><th>Acción</th></tr></thead>
           <tbody>
             ${deletedItems.length ? deletedItems.map((item, index) => {
               const exists = existingKeys.has(productKey(item.product));
@@ -2284,7 +2284,7 @@ async function renderAuditoria() {
                 <td>${escapeHtml(productRef(item.product) || productKey(item.product))}</td>
                 <td>${escapeHtml(item.product.categoryLabel || item.product.category || "-")}</td>
                 <td><span class="status-chip">${exists ? "Ya esta en catalogo" : "Eliminado"}</span></td>
-                <td><button class="btn btn-soft" data-restore-product="${index}" ${(exists || !permissions.canEditProducts) ? "disabled" : ""}>Anadir al catalogo</button></td>
+                <td><button class="btn btn-soft" data-restore-product="${index}" ${(exists || !permissions.canEditProducts) ? "disabled" : ""}>Añadir al catálogo</button></td>
               </tr>
               `;
             }).join("") : '<tr><td colspan="6" class="muted">No hay productos eliminados recuperables.</td></tr>'}
@@ -2299,7 +2299,7 @@ async function renderAuditoria() {
       </div>
       <div class="table-wrap">
         <table>
-          <thead><tr><th>Fecha</th><th>Usuario</th><th>Rol</th><th>Accion</th><th>Detalle</th></tr></thead>
+          <thead><tr><th>Fecha</th><th>Usuario</th><th>Rol</th><th>Acción</th><th>Detalle</th></tr></thead>
           <tbody>
             ${logs.length ? logs.map((l) => `
               <tr>
@@ -2364,7 +2364,7 @@ async function renderUsuarios() {
   routeTitle.textContent = "Usuarios";
   view.innerHTML = `
     <article class="card">
-      <h2>Sesion y roles</h2>
+      <h2>Sesión y roles</h2>
       <div class="form-grid" style="margin-bottom:12px;">
         <div class="field">
           <label for="session-user">Usuario activo</label>
@@ -2378,7 +2378,7 @@ async function renderUsuarios() {
     </article>
     <article class="card">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;">
-        <h2>Gestion de usuarios</h2>
+        <h2>Gestión de usuarios</h2>
         <button id="new-user" class="btn" ${permissions.canManageUsers ? "" : "disabled"}>Nuevo usuario</button>
       </div>
       <div id="user-form-shell"></div>
@@ -2724,7 +2724,7 @@ function renderLockScreen() {
   document.body.classList.add("auth-only");
   const current = getSessionUser();
   const state = getSessionState();
-  const title = state.lockedReason ? "Sesion bloqueada" : "Inicio de sesion";
+  const title = state.lockedReason ? "Sesión bloqueada" : "Inicio de sesión";
   routeTitle.textContent = title;
   view.innerHTML = `
     <article class="card">
@@ -2757,7 +2757,7 @@ function renderLockScreen() {
     }
     const unlockResult = await authenticateAdmin(user, password, "SESSION_UNLOCK");
     if (unlockResult.ok) {
-      showToast(unlockResult.mode === "fallback" ? "Sesion desbloqueada (modo emergencia)" : "Sesion desbloqueada");
+      showToast(unlockResult.mode === "fallback" ? "Sesión desbloqueada (modo emergencia)" : "Sesión desbloqueada");
       render();
       return;
     }
@@ -2787,7 +2787,7 @@ function renderLockScreen() {
     recordSuccessfulLogin(user.id);
     beginSessionForUser(user);
     addAuditLog("SESSION_UNLOCK", `Sesion desbloqueada por ${user.name}`);
-    showToast("Sesion desbloqueada");
+    showToast("Sesión desbloqueada");
     render();
   });
 }
@@ -2816,9 +2816,9 @@ async function render() {
   if (route === "clientes") return await renderClientes();
   if (route === "facturacion") return permissions.canViewBilling ? await renderFacturacion() : renderSinPermiso("Facturacion", "Tu usuario no tiene permiso para ver facturacion.");
   if (route === "inventario") return renderInventario();
-  if (route === "auditoria") return permissions.canManageUsers ? renderAuditoria() : renderSinPermiso("Auditoria", "Tu usuario no tiene permiso para ver auditoria.");
+  if (route === "auditoria") return permissions.canManageUsers ? renderAuditoria() : renderSinPermiso("Auditoría", "Tu usuario no tiene permiso para ver la auditoría.");
   if (route === "usuarios") return permissions.canManageUsers ? await renderUsuarios() : renderSinPermiso("Usuarios", "Tu usuario no tiene permiso para gestionar usuarios.");
-  if (route === "configuracion") return permissions.canConfig ? renderConfiguracion() : renderSinPermiso("Configuracion", "Tu usuario no tiene permiso para editar configuracion.");
+  if (route === "configuracion") return permissions.canConfig ? renderConfiguracion() : renderSinPermiso("Configuración", "Tu usuario no tiene permiso para editar la configuración.");
   return renderInicio();
 }
 

@@ -14,33 +14,41 @@
 <body class="auth-only">
 <div class="admin-layout">
   <aside class="sidebar">
-    <a class="brand" href="#/inicio">DeCosta GS · Admin</a>
+    <a class="brand" href="#/inicio" aria-label="DeCosta GS, administración">
+      <span class="brand-lockup" aria-hidden="true"><img class="lockup-word" src="/assets/brand/logo-wordmark.png" alt="" data-no-fallback><img class="lockup-gs" src="/assets/brand/logo-gs.png" alt="" data-no-fallback></span>
+      <span class="brand-tag">Administración</span>
+    </a>
     <nav aria-label="Menu de administracion">
       <a href="#/inicio" data-route="inicio">Inicio</a>
       <a href="#/productos" data-route="productos">Productos</a>
       <a href="#/pedidos" data-route="pedidos">Pedidos</a>
       <a href="#/ventas" data-route="ventas">Ventas</a>
       <a href="#/clientes" data-route="clientes">Clientes</a>
-      <a href="#/facturacion" data-route="facturacion">Facturacion</a>
+      <a href="#/facturacion" data-route="facturacion">Facturación</a>
       <a href="#/inventario" data-route="inventario">Inventario</a>
-      <a href="#/auditoria" data-route="auditoria">Auditoria</a>
+      <a href="#/auditoria" data-route="auditoria">Auditoría</a>
       <a href="#/usuarios" data-route="usuarios">Usuarios</a>
-      <a href="#/configuracion" data-route="configuracion">Configuracion</a>
+      <a href="#/configuracion" data-route="configuracion">Configuración</a>
     </nav>
-    <a class="store-link" href="/index.html">Ver tienda</a>
+    <a class="store-link" href="/index.html">Ver tienda ↗</a>
   </aside>
 
   <main class="main">
     <header class="topbar">
       <div>
-        <p class="eyebrow">Zona Gerente</p>
+        <p class="eyebrow">Gerencia</p>
         <h1 id="route-title">Inicio</h1>
       </div>
-      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end;">
+      <div class="topbar-actions">
         <p class="status" id="sync-status">Datos simulados listos para API</p>
-        <button id="logout-btn" class="btn btn-soft" type="button">Cerrar sesion</button>
+        <button id="logout-btn" class="btn btn-soft" type="button">Cerrar sesión</button>
       </div>
     </header>
+
+    <div class="auth-brand" aria-hidden="true">
+      <span class="brand-lockup"><img class="lockup-word" src="/assets/brand/logo-wordmark.png" alt="" data-no-fallback><img class="lockup-gs" src="/assets/brand/logo-gs.png" alt="" data-no-fallback></span>
+      <span class="brand-tag">Administración</span>
+    </div>
 
     <div id="toast" class="toast" aria-live="polite" aria-atomic="true"></div>
     <section id="view" class="view" aria-live="polite"></section>
