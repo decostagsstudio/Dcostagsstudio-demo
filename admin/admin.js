@@ -712,6 +712,12 @@ async function getProducts() {
 }
 
 async function saveProducts(products) {
+  // Local copy (abrir-tienda.cmd): keep changes in this browser only, to try things out.
+  if (window.DCOSTA_STORE_API?.saveCatalog && window.DCOSTA_STORE_API.dataSource !== "api") {
+    await window.DCOSTA_STORE_API.saveCatalog(products);
+    syncStatus.textContent = "Copia local: guardado solo en este navegador";
+    return;
+  }
   if (window.DCOSTA_STORE_API?.saveCatalog) {
     try {
       await window.DCOSTA_STORE_API.saveCatalog(products, { requireApi: true });
