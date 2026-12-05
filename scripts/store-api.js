@@ -99,11 +99,53 @@ function photoCandidatesFor(image) {
     .map(assetUrl);
 }
 
+// Cloudinary photos are stored large (up to 1500px). Ask Cloudinary for a
+// smaller copy where the photo is shown small; other URLs are left as they are.
+function imageAt(url, width) {
+  const source = String(url || "");
+  const match = /^(https:\/\/res\.cloudinary\.com\/[^/]+\/image\/upload\/)(?!f_auto)(.+)$/.exec(source);
+  return match ? `${match[1]}f_auto,q_auto,c_limit,w_${width}/${match[2]}` : source;
+}
+
+function imageSrcset(url, widths) {
+  const source = String(url || "");
+  if (!/^https:\/\/res\.cloudinary\.com\//.test(source)) return "";
+  return widths.map((w) => `${imageAt(source, w)} ${w}w`).join(", ");
+}
+
+// Product videos live in the same "images" list as photos.
+function isVideoUrl(url) {
+  return /\/video\/upload\/|\.(mp4|mov|webm)(\?|$)/i.test(String(url || ""));
+}
+
+// Compressed copy for the web (a 30 MB original becomes a few MB).
+function videoAt(url, width = 720) {
+  const source = String(url || "");
+  const match = /^(https:\/\/res\.cloudinary\.com\/[^/]+\/video\/upload\/)(?!q_auto)(.+)$/.exec(source);
+  return match ? `${match[1]}q_auto,vc_auto,c_limit,w_${width}/${match[2].replace(/\.(mov|webm)$/i, ".mp4")}` : source;
+}
+
+// First frame of a Cloudinary video, as a photo.
+function videoPoster(url, width = 600) {
+  const source = String(url || "");
+  const match = /^(https:\/\/res\.cloudinary\.com\/[^/]+\/video\/upload\/)(.+)\.[a-z0-9]+$/i.exec(source);
+  return match ? `${match[1]}so_0,f_jpg,q_auto,c_limit,w_${width}/${match[2]}.jpg` : "";
+}
+
+window.dcostaImageAt = imageAt;
+window.dcostaIsVideoUrl = isVideoUrl;
+window.dcostaImageSrcset = imageSrcset;
+
 // When a photo fails, try other photos of the same category; if none load,
 // drop the broken image and let the page show a clean placeholder.
 window.addEventListener("error", (event) => {
   const image = event.target;
   if (!(image instanceof HTMLImageElement) || image.dataset.noFallback !== undefined) return;
+  if (image.getAttribute("srcset")) {
+    // First retry the plain src, without the responsive variants.
+    image.removeAttribute("srcset");
+    return;
+  }
   const tried = new Set((image.dataset.triedSrcs || "").split("|").filter(Boolean));
   tried.add(image.src);
   const next = photoCandidatesFor(image).find((candidate) => !tried.has(new URL(candidate, window.location.href).href));
@@ -299,6 +341,19 @@ async function uploadProductImages(files) {
   });
 }
 
+async function uploadProductVideo(file) {
+  if (DCOSTA_DATA_SOURCE !== "api") {
+    throw new Error("Cloudinary upload requires API mode.");
+  }
+
+  const formData = new FormData();
+  formData.append("video", file);
+  return requestJson("/products/videos", {
+    method: "POST",
+    body: formData,
+  });
+}
+
 async function getCart() {
   // Temporal: carrito sigue en local hasta crear módulo backend de cart.
   return readStorage(DCOSTA_STORAGE_KEYS.cart, []).map((item) => normalizeProduct(item));
@@ -385,6 +440,7 @@ window.DCOSTA_STORE_API = {
   getProductById,
   saveCatalog,
   uploadProductImages,
+  uploadProductVideo,
   getCart,
   saveCart,
   getFavorites,

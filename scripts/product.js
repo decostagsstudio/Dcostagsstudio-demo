@@ -101,20 +101,22 @@ async function renderProduct(product) {
   const currentIndex = catalog.findIndex((item) => item.name === product.name);
   const prevProduct = currentIndex > 0 ? catalog[currentIndex - 1] : catalog[catalog.length - 1];
   const nextProduct = currentIndex >= 0 && currentIndex < catalog.length - 1 ? catalog[currentIndex + 1] : catalog[0];
-  const galleryImages = product.images?.length ? product.images : [product.image];
+  const galleryAll = [product.image, ...(product.images || [])].filter((image, index, list) => image && list.indexOf(image) === index);
+  const galleryImages = [...galleryAll.filter((src) => !isVideoUrl(src)), ...galleryAll.filter((src) => isVideoUrl(src))];
   const relatedProducts = catalog
     .filter((item) => item.name !== product.name && (item.category === product.category || item.color === product.color))
     .slice(0, 3);
 
   container.innerHTML = `
     <div class="product-media">
-      <img id="main-product-image" src="${galleryImages[0]}" alt="${product.name}" data-fallback-src="${product.fallbackImage || "/assets/photos/women-01.jpg"}">
+      <video id="main-product-video" playsinline controls loop muted preload="none" hidden></video>
+      <img id="main-product-image" src="${imageAt(galleryImages[0], 1200)}" srcset="${imageSrcset(galleryImages[0], [800, 1200, 1500])}" sizes="(max-width: 760px) 100vw, 60vw" alt="${product.name}" data-fallback-src="${product.fallbackImage || "/assets/photos/women-01.jpg"}">
       <div class="product-thumbs" aria-label="Galería de imágenes">
         ${galleryImages
           .map(
             (image, index) => `
-            <button class="product-thumb ${index === 0 ? "is-active" : ""}" type="button" data-image="${image}" aria-label="Ver imagen ${index + 1} de ${product.name}">
-              <img src="${image}" alt="" data-fallback-src="${product.fallbackImage || "/assets/photos/women-01.jpg"}">
+            <button class="product-thumb ${index === 0 ? "is-active" : ""}${isVideoUrl(image) ? " is-video" : ""}" type="button" data-image="${image}" aria-label="${isVideoUrl(image) ? "Ver vídeo" : `Ver imagen ${index + 1}`} de ${product.name}">
+              <img src="${isVideoUrl(image) ? videoPoster(image, 200) : imageAt(image, 200)}" alt="" data-fallback-src="${product.fallbackImage || "/assets/photos/women-01.jpg"}">
             </button>
           `,
           )
@@ -155,7 +157,7 @@ async function renderProduct(product) {
         </details>
         <details>
           <summary>Compra online</summary>
-          <p>La ficha esta preparada para solicitud de pedido asistida. El pago online se anadira en una fase posterior.</p>
+          <p>La ficha está preparada para solicitud de pedido asistida. El pago online se añadirá en una fase posterior.</p>
         </details>
       </div>
       <div class="related-products">
@@ -165,7 +167,7 @@ async function renderProduct(product) {
             .map(
               (item) => `
               <button class="related-card" type="button" data-product-name="${item.name}">
-                <img src="${item.image}" alt="${item.name}" data-fallback-src="${item.fallbackImage || "/assets/photos/women-01.jpg"}">
+                <img src="${imageAt(item.image, 600)}" alt="${item.name}" data-fallback-src="${item.fallbackImage || "/assets/photos/women-01.jpg"}">
                 <span>${item.name}</span>
                 <strong>${formatter.format(displayPrice(item))}</strong>
               </button>
@@ -183,11 +185,25 @@ async function renderProduct(product) {
   const prevButton = container.querySelector("#prev-product");
   const nextButton = container.querySelector("#next-product");
   const mainImage = container.querySelector("#main-product-image");
+  const mainVideo = container.querySelector("#main-product-video");
   let activeSize = selectedSize;
 
   container.querySelectorAll(".product-thumb").forEach((button) => {
     button.addEventListener("click", () => {
-      mainImage.src = button.dataset.image;
+      const source = button.dataset.image;
+      if (isVideoUrl(source)) {
+        mainVideo.poster = videoPoster(source, 1200);
+        mainVideo.src = videoAt(source);
+        mainVideo.hidden = false;
+        mainImage.hidden = true;
+        mainVideo.play().catch(() => {});
+      } else {
+        mainVideo.pause();
+        mainVideo.hidden = true;
+        mainImage.hidden = false;
+        mainImage.src = imageAt(source, 1200);
+        mainImage.srcset = imageSrcset(source, [800, 1200, 1500]);
+      }
       container.querySelectorAll(".product-thumb").forEach((thumb) => thumb.classList.remove("is-active"));
       button.classList.add("is-active");
     });

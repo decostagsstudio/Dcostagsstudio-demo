@@ -1815,3 +1815,34 @@ animation-duration:.01ms!important;
 }
 html{scroll-behavior:auto;}
 }
+
+/* Product video */
+#main-product-video{
+width:100%;
+aspect-ratio:2 / 3;
+object-fit:cover;
+background:#000;
+}
+
+#main-product-video[hidden],
+#main-product-image[hidden]{
+display:none;
+}
+
+.product-thumb.is-video{
+position:relative;
+}
+
+.product-thumb.is-video::after{
+content:"";
+position:absolute;
+top:50%;
+left:50%;
+width:0;
+height:0;
+border-style:solid;
+border-width:8px 0 8px 13px;
+border-color:transparent transparent transparent #fff;
+transform:translate(-35%,-50%);
+filter:drop-shadow(0 0 4px rgba(0,0,0,.45));
+}

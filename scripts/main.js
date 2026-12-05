@@ -113,7 +113,7 @@ function createProductCard(product) {
   card.setAttribute("aria-label", `Abrir ${product.name}`);
   card.innerHTML = `
     <div class="card-media">
-      <img src="${product.image}" alt="${product.name}" loading="lazy" data-fallback-src="${product.fallbackImage || "/assets/photos/women-01.jpg"}">
+      <img src="${imageAt(product.image, 600)}" srcset="${imageSrcset(product.image, [400, 600, 900])}" sizes="(max-width: 760px) 50vw, 25vw" alt="${product.name}" loading="lazy" data-fallback-src="${product.fallbackImage || "/assets/photos/women-01.jpg"}">
       ${product.badge && !/disponible/i.test(product.badge) ? `<span class="product-badge">${product.badge}</span>` : ""}
     </div>
     <div class="card-content">
@@ -258,7 +258,7 @@ function renderFavorites() {
     .map(
       (item, index) => `
       <div class="favorite-item">
-        <img src="${item.image}" alt="${item.name}" data-fallback-src="${item.fallbackImage || "/assets/photos/women-01.jpg"}">
+        <img src="${imageAt(item.image, 300)}" alt="${item.name}" data-fallback-src="${item.fallbackImage || "/assets/photos/women-01.jpg"}">
         <span>${item.name}</span>
         <label class="favorite-size">
           Talla
@@ -378,7 +378,7 @@ function renderSearchResults(query = "") {
     .map(
       (product) => `
       <button class="search-result" type="button" data-product-name="${product.name}">
-        <img src="${product.image}" alt="${product.name}" data-fallback-src="${product.fallbackImage || "/assets/photos/women-01.jpg"}">
+        <img src="${imageAt(product.image, 300)}" alt="${product.name}" data-fallback-src="${product.fallbackImage || "/assets/photos/women-01.jpg"}">
         <span>
           <strong>${product.name}</strong>
           ${product.categoryLabel} - ${formatter.format(displayPrice(product))}
@@ -460,7 +460,7 @@ function renderSearchResultsEnhanced(query = "") {
     .map(
       (product) => `
       <button class="search-result" type="button" data-product-name="${product.name}">
-        <img src="${product.image}" alt="${product.name}" data-fallback-src="${product.fallbackImage || "/assets/photos/women-01.jpg"}">
+        <img src="${imageAt(product.image, 300)}" alt="${product.name}" data-fallback-src="${product.fallbackImage || "/assets/photos/women-01.jpg"}">
         <span>
           <strong>${product.name}</strong>
           ${product.categoryLabel} - ${product.color} - ${formatter.format(displayPrice(product))}
@@ -499,7 +499,7 @@ function renderCart() {
     .map(
       (item, index) => `
       <div class="cart-item">
-        <img src="${item.image}" alt="${item.name}" data-fallback-src="${item.fallbackImage || "/assets/photos/women-01.jpg"}">
+        <img src="${imageAt(item.image, 300)}" alt="${item.name}" data-fallback-src="${item.fallbackImage || "/assets/photos/women-01.jpg"}">
         <span class="cart-item-info">
           ${item.name}
           <small>Talla ${item.size}</small>

@@ -37,6 +37,7 @@ const cloudinaryApiKey = process.env.CLOUDINARY_API_KEY || "";
 const cloudinaryApiSecret = process.env.CLOUDINARY_API_SECRET || "";
 const cloudinaryEnabled = Boolean(cloudinaryCloudName && cloudinaryApiKey && cloudinaryApiSecret);
 const imageUploadMaxMb = Number(process.env.IMAGE_UPLOAD_MAX_MB || 8);
+const videoUploadMaxMb = Number(process.env.VIDEO_UPLOAD_MAX_MB || 60);
 const orderNotificationWebhookUrl = process.env.ORDER_NOTIFICATION_WEBHOOK_URL || "";
 const orderNotificationWebhookSecret = process.env.ORDER_NOTIFICATION_WEBHOOK_SECRET || "";
 const orderNotificationToEmail = process.env.ORDER_NOTIFICATION_TO_EMAIL || "";
@@ -70,6 +71,7 @@ export const env = {
     enabled: cloudinaryEnabled,
   },
   imageUploadMaxMb: Number.isFinite(imageUploadMaxMb) && imageUploadMaxMb > 0 ? imageUploadMaxMb : 8,
+  videoUploadMaxMb: Number.isFinite(videoUploadMaxMb) && videoUploadMaxMb > 0 ? videoUploadMaxMb : 60,
   storePublicUrl: process.env.STORE_PUBLIC_URL || "",
   orderNotifications: {
     webhookUrl: orderNotificationWebhookUrl,

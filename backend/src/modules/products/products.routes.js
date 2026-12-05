@@ -1,9 +1,9 @@
 import { Router } from "express";
 import { requireAuth, requireRole } from "../../common/middleware/auth.js";
-import { productImagesUpload } from "../../common/middleware/upload-memory.js";
+import { productImagesUpload, productVideoUpload } from "../../common/middleware/upload-memory.js";
 import { validate } from "../../common/middleware/validate.js";
 import { productsBulkSchema } from "./products.schema.js";
-import { bulkProductsController, listProductsController, uploadProductImagesController } from "./products.controller.js";
+import { bulkProductsController, listProductsController, uploadProductImagesController, uploadProductVideoController } from "./products.controller.js";
 
 export const productsRouter = Router();
 
@@ -14,6 +14,13 @@ productsRouter.post(
   requireRole("director", "gerencia"),
   productImagesUpload.array("images", 8),
   uploadProductImagesController,
+);
+productsRouter.post(
+  "/videos",
+  requireAuth,
+  requireRole("director", "gerencia"),
+  productVideoUpload.single("video"),
+  uploadProductVideoController,
 );
 productsRouter.put(
   "/bulk",

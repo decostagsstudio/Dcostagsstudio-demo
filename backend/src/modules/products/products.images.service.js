@@ -65,3 +65,45 @@ export async function uploadProductImages(files = []) {
 
   return Promise.all(files.map((file, index) => uploadBuffer(file, index)));
 }
+
+export async function uploadProductVideo(file) {
+  if (!env.cloudinary.enabled) {
+    const error = new Error("Cloudinary is not configured.");
+    error.statusCode = 503;
+    throw error;
+  }
+
+  if (!file) {
+    const error = new Error("No video file received.");
+    error.statusCode = 400;
+    throw error;
+  }
+
+  return new Promise((resolve, reject) => {
+    const stream = cloudinary.uploader.upload_stream(
+      {
+        folder: env.cloudinary.folder,
+        public_id: buildPublicId(file, 0),
+        resource_type: "video",
+        overwrite: false,
+      },
+      (error, result) => {
+        if (error) {
+          reject(error);
+          return;
+        }
+
+        resolve({
+          url: result.secure_url,
+          publicId: result.public_id,
+          width: result.width,
+          height: result.height,
+          duration: result.duration,
+          bytes: result.bytes,
+        });
+      },
+    );
+
+    Readable.from(file.buffer).pipe(stream);
+  });
+}

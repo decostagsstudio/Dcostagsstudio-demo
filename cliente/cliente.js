@@ -529,7 +529,7 @@ function renderHelp() {
 function renderItem(item) {
   return `
     <article class="client-item">
-      <img src="${item.image}" alt="${item.name}">
+      <img src="${(window.dcostaImageAt || ((u) => u))(item.image, 600)}" alt="${item.name}">
       <h2>${item.name}</h2>
       <p>${item.subtitle || item.categoryLabel || "Producto guardado"}</p>
       <p>${item.displayPrice || formatter.format(item.price)}</p>
