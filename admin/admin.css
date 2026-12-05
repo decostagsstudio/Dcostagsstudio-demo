@@ -1212,3 +1212,26 @@ select {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* Product list: visibility */
+.product-name-cell {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+}
+
+.product-name-cell .status-chip {
+  color: var(--warn);
+  border-color: currentColor;
+}
+
+.link-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}

@@ -1222,9 +1222,12 @@ function plural(count, one, many) {
 }
 
 function buildImportedCatalog(plan, existingProducts, mode, showNew = null) {
-  const valid = plan.results.filter((r) => !r.errors.length).map((r) => (
-    !r.existing && showNew !== null ? { ...r, product: { ...r.product, isActive: showNew } } : r
-  ));
+  // showNew: true shows every product of the file, false keeps new ones hidden.
+  const valid = plan.results.filter((r) => !r.errors.length).map((r) => {
+    if (showNew === true) return { ...r, product: { ...r.product, isActive: true } };
+    if (showNew === false && !r.existing) return { ...r, product: { ...r.product, isActive: false } };
+    return r;
+  });
   if (mode === "replace") return valid.map((r) => r.product);
   const updates = new Map(valid.filter((r) => r.existing).map((r) => [String(r.existing.id), r.product]));
   const merged = existingProducts.map((p) => updates.get(String(p.id)) || p);
@@ -1298,6 +1301,7 @@ function renderImportPreview(plan, meta, existingProducts) {
   const updated = valid.filter((r) => r.existing && r.changed).length;
   const unchanged = valid.filter((r) => r.existing && !r.changed).length;
   const withWarnings = valid.filter((r) => r.warnings.length).length;
+  const hiddenAfter = valid.filter((r) => !r.existing || r.product.isActive === false).length;
   const inFile = new Set(valid.filter((r) => r.existing).map((r) => String(r.existing.id)));
   const untouched = existingProducts.filter((p) => !inFile.has(String(p.id))).length;
   const rank = (r) => (r.errors.length ? 0 : !r.changed ? 3 : r.warnings.length ? 1 : 2);
@@ -1357,7 +1361,7 @@ function renderImportPreview(plan, meta, existingProducts) {
         <label><input type="radio" name="import-mode" value="merge" checked> <span><strong>Añadir y actualizar</strong> ${untouched ? `${untouched === 1 ? "El producto que no está" : `Los ${untouched} productos que no están`} en el archivo se ${untouched === 1 ? "queda" : "quedan"} como ${untouched === 1 ? "está" : "están"}.` : "Todos los productos de la tienda están en el archivo."}</span></label>
         <label><input type="radio" name="import-mode" value="replace"> <span><strong>Reemplazar todo el catálogo</strong> Se borran los productos que no estén en el archivo.</span></label>
       </fieldset>
-      ${meta.supplier && created ? `<label class="import-check"><input type="checkbox" id="import-show-new"> <span>Mostrar ya en la tienda las ${plural(created, "prenda nueva", "prendas nuevas")}. Si lo dejas sin marcar, se guardan ocultas hasta que les pongas foto.</span></label>` : ""}
+      ${meta.supplier && hiddenAfter ? `<label class="import-check"><input type="checkbox" id="import-show-new"> <span>Mostrar ya en la tienda ${hiddenAfter === 1 ? "la prenda" : `las ${hiddenAfter} prendas`} de este archivo${created ? "" : " que están ocultas"}, aunque todavía no tengan foto (se verá una de muestra). Si lo dejas sin marcar, se quedan ocultas hasta que les pongas foto.</span></label>` : ""}
       <div class="import-actions">
         <button type="button" class="btn btn-soft" data-import-cancel>Cancelar</button>
         <button type="button" class="btn" id="btn-confirm-import" ${created + updated ? "" : "disabled"}>${created + updated ? `Guardar ${plural(created + updated, "cambio", "cambios")}` : "No hay cambios"}</button>
@@ -1370,6 +1374,13 @@ function renderImportPreview(plan, meta, existingProducts) {
     pendingProductImport = null;
     shell.innerHTML = "";
   }));
+
+  shell.querySelector("#import-show-new")?.addEventListener("change", (event) => {
+    if (created + updated) return;
+    const button = shell.querySelector("#btn-confirm-import");
+    button.disabled = !event.target.checked;
+    button.textContent = event.target.checked ? `Mostrar ${plural(hiddenAfter, "prenda", "prendas")}` : "No hay cambios";
+  });
 
   shell.querySelector("#btn-confirm-import")?.addEventListener("click", async (event) => {
     const button = event.currentTarget;
@@ -1896,7 +1907,9 @@ async function renderProductos() {
       const hay = `${p.name || ""} ${p.categoryLabel || p.category || ""} ${p.color || ""}`.toLowerCase();
       const byQ = !query || hay.includes(query);
       const byCat = route.category === "all" || (p.category || "") === route.category;
-      return byQ && byCat;
+      const visibility = route.visibility || "all";
+      const byVisibility = visibility === "all" || (visibility === "hidden" ? p.isActive === false : p.isActive !== false);
+      return byQ && byCat && byVisibility;
     })
     .sort((a, b) => {
       if (route.sort === "price-asc") return (Number(a.price) || 0) - (Number(b.price) || 0);
@@ -1933,6 +1946,11 @@ async function renderProductos() {
           <option value="all" ${route.category === "all" ? "selected" : ""}>Todas las categorías</option>
           ${Object.entries(labels).map(([value, label]) => `<option value="${value}" ${route.category === value ? "selected" : ""}>${label}</option>`).join("")}
         </select>
+        <select id="product-visibility">
+          <option value="all" ${(route.visibility || "all") === "all" ? "selected" : ""}>Visibles y ocultas</option>
+          <option value="visible" ${route.visibility === "visible" ? "selected" : ""}>Visibles en tienda</option>
+          <option value="hidden" ${route.visibility === "hidden" ? "selected" : ""}>Ocultas (${products.filter((p) => p.isActive === false).length})</option>
+        </select>
         <select id="product-sort">
           <option value="name-asc" ${route.sort === "name-asc" ? "selected" : ""}>Nombre A-Z</option>
           <option value="price-asc" ${route.sort === "price-asc" ? "selected" : ""}>Precio asc.</option>
@@ -1940,7 +1958,7 @@ async function renderProductos() {
         </select>
       </div>
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin:0 0 10px;">
-        <p class="muted">Seleccionados en filtro actual: ${selectedInFiltered}</p>
+        <p class="muted">Seleccionados en filtro actual: ${selectedInFiltered}${filtered.length > paged.length && selectedInFiltered < filtered.length ? ` · <button type="button" class="link-button" id="select-all-filtered">Seleccionar los ${filtered.length}</button>` : ""}</p>
         <button id="btn-reset-filters" class="btn btn-soft">Limpiar filtros</button>
       </div>
       <div id="product-form-shell"></div>
@@ -1963,7 +1981,10 @@ async function renderProductos() {
                 <td>
                   <div style="display:grid;grid-template-columns:18px 1fr;gap:8px;align-items:center;">
                     <input type="checkbox" data-select-product="${escapeHtml(productKey(p))}" ${selectedProducts.has(productKey(p)) ? "checked" : ""}>
-                    <input class="inline-input" data-inline-name="${escapeHtml(productKey(p))}" value="${escapeHtml(p.name || "")}">
+                    <div class="product-name-cell">
+                      <input class="inline-input" data-inline-name="${escapeHtml(productKey(p))}" value="${escapeHtml(p.name || "")}">
+                      ${p.isActive === false ? `<span class="pill status-chip">Oculta en tienda</span>` : ""}
+                    </div>
                   </div>
                 </td>
                 <td><input class="inline-input" data-inline-ref="${escapeHtml(productKey(p))}" value="${escapeHtml(productRef(p))}"></td>
@@ -1997,6 +2018,8 @@ async function renderProductos() {
             <option value="Disponible">Disponible</option>
             <option value="Pocas unidades">Pocas unidades</option>
             <option value="Agotado">Agotado</option>
+            <option value="__show">Mostrar en tienda</option>
+            <option value="__hide">Ocultar en tienda</option>
           </select>
           <button id="bulk-apply-status" class="btn btn-soft" ${selectedProducts.size ? "" : "disabled"}>Aplicar estado</button>
           <select id="bulk-category" class="inline-select" style="width:180px;">
@@ -2054,6 +2077,7 @@ async function renderProductos() {
     save("dcosta-admin-products-filter", {
       q: document.querySelector("#product-search")?.value || "",
       category: document.querySelector("#product-category")?.value || "all",
+      visibility: document.querySelector("#product-visibility")?.value || "all",
       sort: document.querySelector("#product-sort")?.value || "name-asc",
       page: currentPage,
       pageSize: Number(document.querySelector("#page-size")?.value || route.pageSize || 8),
@@ -2063,6 +2087,14 @@ async function renderProductos() {
 
   document.querySelector("#product-search").addEventListener("input", () => {
     persistFilters({ page: 1 });
+    renderProductos();
+  });
+  document.querySelector("#product-visibility")?.addEventListener("change", () => {
+    persistFilters({ page: 1 });
+    renderProductos();
+  });
+  document.querySelector("#select-all-filtered")?.addEventListener("click", () => {
+    filtered.forEach((p) => selectedProducts.add(productKey(p)));
     renderProductos();
   });
   document.querySelector("#product-category").addEventListener("change", () => {
@@ -2195,14 +2227,19 @@ async function renderProductos() {
       showToast("Selecciona un estado");
       return;
     }
-    const next = products.map((p) => (
-      selectedProducts.has(productKey(p))
-        ? { ...p, stock: nextStatus }
-        : p
-    ));
+    const visibilityChange = nextStatus === "__show" ? true : nextStatus === "__hide" ? false : null;
+    const next = products.map((p) => {
+      if (!selectedProducts.has(productKey(p))) return p;
+      return visibilityChange === null ? { ...p, stock: nextStatus } : { ...p, isActive: visibilityChange };
+    });
     await saveProducts(next);
-    addAuditLog("PRODUCT_BULK_STATUS", `Estado "${nextStatus}" aplicado a ${selectedProducts.size} productos [${refsFromSelection(products, selectedProducts)}]`);
-    showToast("Estado aplicado a seleccionados");
+    if (visibilityChange === null) {
+      addAuditLog("PRODUCT_BULK_STATUS", `Estado "${nextStatus}" aplicado a ${selectedProducts.size} productos [${refsFromSelection(products, selectedProducts)}]`);
+      showToast("Estado aplicado a seleccionados");
+    } else {
+      addAuditLog("PRODUCT_BULK_VISIBILITY", `${visibilityChange ? "Mostrados" : "Ocultados"} en tienda ${selectedProducts.size} productos [${refsFromSelection(products, selectedProducts)}]`);
+      showToast(`${plural(selectedProducts.size, "prenda", "prendas")} ${visibilityChange ? "visible" : "oculta"}${selectedProducts.size === 1 ? "" : "s"} en tienda`);
+    }
     selectedProducts.clear();
     renderProductos();
   });
