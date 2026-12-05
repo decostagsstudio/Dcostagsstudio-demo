@@ -20,10 +20,11 @@ function parseProduct() {
   const encoded = params.get("product");
 
   if (encoded) {
+    // URLSearchParams already decodes the value; a second decode breaks on a literal "%".
     try {
-      return JSON.parse(decodeURIComponent(encoded));
+      return JSON.parse(encoded);
     } catch {
-      return null;
+      // Fall back to the copy saved when the card was clicked.
     }
   }
 
