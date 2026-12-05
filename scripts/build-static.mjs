@@ -8,6 +8,7 @@ const outputDir = path.join(rootDir, "dist");
 
 const entries = [
   "index.html",
+  "coleccion.html",
   "product.html",
   "legal.html",
   "robots.txt",
