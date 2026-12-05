@@ -245,7 +245,7 @@ isolation:isolate;
 .vtile{aspect-ratio:3 / 4;}
 .vband{
 aspect-ratio:16 / 9;
-max-height:94vh;
+max-height:calc(100svh - var(--header-h));
 }
 .vband-wrap{margin-top:2px;}
 .vtile::before,
@@ -290,4 +290,35 @@ scrollbar-width:none;
 .vrail::-webkit-scrollbar{display:none;}
 .vrail .vtile{flex:0 0 84%;scroll-snap-align:center;}
 .vrail-1 .vtile{flex-basis:100%;}
+}
+
+/* Sound and full-screen buttons on every video */
+.vcontrols{
+position:absolute;
+right:16px;
+bottom:16px;
+z-index:3;
+display:flex;
+gap:8px;
+}
+.hero > .vcontrols{bottom:92px;right:var(--gutter);}
+.vbtn{
+min-height:34px;
+padding:0 14px;
+border:1px solid rgba(255,255,255,.85);
+background:rgba(0,0,0,.35);
+color:#fff;
+font-size:11px;
+letter-spacing:.1em;
+text-transform:uppercase;
+backdrop-filter:blur(6px);
+cursor:pointer;
+transition:background .2s,color .2s;
+}
+.vbtn:hover,
+.vbtn[aria-pressed="true"]{background:#fff;color:#000;}
+video:fullscreen{object-fit:contain !important;background:#000;}
+@media (max-width:760px){
+.hero > .vcontrols{bottom:120px;}
+.vtile .vcontrols{right:10px;bottom:10px;}
 }

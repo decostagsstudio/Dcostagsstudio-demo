@@ -14,6 +14,7 @@
       hero.src = S.clip(heroItem.url, heroItem.portrait ? 1080 : 1920);
       hero.classList.toggle("is-portrait", heroItem.portrait);
       hero.play().catch(() => {});
+      S.addControls(document.querySelector(".hero"), hero);
     } else {
       document.querySelector(".hero").classList.add("hero-still");
       hero.remove();

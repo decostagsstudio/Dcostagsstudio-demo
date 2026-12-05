@@ -24,10 +24,22 @@
     return match ? `${match[1]}q_auto:good,vc_auto,c_limit,w_${width}/${match[2].replace(/\.(mov|webm)$/i, ".mp4")}` : url;
   }
 
+  // The supplier sometimes ships the same clip twice (a "_1" copy in lower resolution): keep one.
+  const clipKey = (url) => String(url).split("/").pop().replace(/_\d+(?=-\d{8,}-)/, "").replace(/-\d{8,}-\d+(?=\.)/, "");
+  function dedupeVideos(urls) {
+    const chosen = new Map();
+    urls.forEach((url) => {
+      const key = clipKey(url);
+      const plain = !/_\d+-\d{8,}-/.test(String(url).split("/").pop());
+      if (!chosen.has(key) || (plain && !chosen.get(key).plain)) chosen.set(key, { url, plain });
+    });
+    return [...chosen.values()].map((entry) => entry.url);
+  }
+
   function collectVideos(products) {
     const list = [];
     products.forEach((product) => {
-      (product.images || []).filter((src) => isVideoUrl(src)).forEach((url) => list.push({ url, product }));
+      dedupeVideos((product.images || []).filter((src) => isVideoUrl(src))).forEach((url) => list.push({ url, product }));
     });
     return list;
   }
@@ -59,6 +71,33 @@
       }, { rootMargin: "300px" })
     : null;
 
+  // Browsers only autoplay muted videos: a button turns the sound on (one video at a time).
+  function addControls(host, video) {
+    const bar = document.createElement("div");
+    bar.className = "vcontrols";
+    bar.innerHTML = `<button class="vbtn" type="button" data-sound aria-pressed="false" aria-label="Activar sonido">Sonido</button><button class="vbtn" type="button" data-full aria-label="Pantalla completa">Ampliar</button>`;
+    bar.querySelector("[data-sound]").addEventListener("click", (event) => {
+      const turnOn = video.muted;
+      document.querySelectorAll("video").forEach((other) => { other.muted = true; });
+      document.querySelectorAll(".vbtn[data-sound]").forEach((btn) => {
+        btn.setAttribute("aria-pressed", "false");
+        btn.textContent = "Sonido";
+      });
+      if (turnOn) {
+        video.muted = false;
+        video.volume = 1;
+        video.play().catch(() => {});
+        event.currentTarget.setAttribute("aria-pressed", "true");
+        event.currentTarget.textContent = "Silenciar";
+      }
+    });
+    bar.querySelector("[data-full]").addEventListener("click", () => {
+      if (video.requestFullscreen) video.requestFullscreen().catch(() => {});
+      else if (video.webkitEnterFullscreen) video.webkitEnterFullscreen();
+    });
+    host.appendChild(bar);
+  }
+
   function bindVideo(video, item, width = 1280) {
     video.dataset.src = clip(item.url, width);
     video.poster = videoPoster(item.url, Math.min(width, 1200));
@@ -82,6 +121,7 @@
     figure.innerHTML = "<video muted loop playsinline preload=\"none\"></video>";
     bindVideo(figure.querySelector("video"), item, width);
     figure.appendChild(captionLink(item));
+    addControls(figure, figure.querySelector("video"));
     return figure;
   }
 
@@ -139,5 +179,5 @@
     return link;
   }
 
-  window.dcostaShared = { brandLabel, slug, typeOf, brandOf, categoryLabel, collectionUrl, clip, collectVideos, probe, bindVideo, captionLink, videoBlocks, brandGroups, brandTile, OTHER };
+  window.dcostaShared = { brandLabel, slug, typeOf, brandOf, categoryLabel, collectionUrl, clip, collectVideos, dedupeVideos, addControls, probe, bindVideo, captionLink, videoBlocks, brandGroups, brandTile, OTHER };
 })();

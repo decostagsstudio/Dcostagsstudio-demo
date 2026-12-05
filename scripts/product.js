@@ -103,7 +103,15 @@ async function renderProduct(product) {
   const prevProduct = currentIndex > 0 ? catalog[currentIndex - 1] : catalog[catalog.length - 1];
   const nextProduct = currentIndex >= 0 && currentIndex < catalog.length - 1 ? catalog[currentIndex + 1] : catalog[0];
   const galleryAll = [product.image, ...(product.images || [])].filter((image, index, list) => image && list.indexOf(image) === index);
-  const galleryImages = [...galleryAll.filter((src) => !isVideoUrl(src)), ...galleryAll.filter((src) => isVideoUrl(src))];
+  // The same clip can come twice (a lower-resolution "_1" copy): show it once.
+  const seenClips = new Set();
+  const uniqueVideos = galleryAll.filter((src) => isVideoUrl(src)).filter((src) => {
+    const key = String(src).split("/").pop().replace(/_\d+(?=-\d{8,}-)/, "").replace(/-\d{8,}-\d+(?=\.)/, "");
+    if (seenClips.has(key)) return false;
+    seenClips.add(key);
+    return true;
+  }).sort((a, b) => /_\d+-\d{8,}-/.test(a.split("/").pop()) - /_\d+-\d{8,}-/.test(b.split("/").pop()));
+  const galleryImages = [...galleryAll.filter((src) => !isVideoUrl(src)), ...uniqueVideos];
   const relatedProducts = catalog
     .filter((item) => item.name !== product.name && (item.category === product.category || item.color === product.color))
     .slice(0, 3);
