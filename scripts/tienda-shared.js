@@ -18,10 +18,10 @@
   const collectionUrl = (category, brand) =>
     `coleccion.html?cat=${encodeURIComponent(category)}${brand ? `&brand=${encodeURIComponent(brand)}` : ""}`;
 
-  // A short, small copy of a Cloudinary video for autoplay in the page.
+  // Whole video, good quality, never trimmed (Cloudinary makes the web copy).
   function clip(url, width = 1280) {
     const match = /^(https:\/\/res\.cloudinary\.com\/[^/]+\/video\/upload\/)(.+)$/.exec(String(url || ""));
-    return match ? `${match[1]}q_auto:eco,vc_auto,c_limit,w_${width},du_10/${match[2].replace(/\.(mov|webm)$/i, ".mp4")}` : url;
+    return match ? `${match[1]}q_auto:good,vc_auto,c_limit,w_${width}/${match[2].replace(/\.(mov|webm)$/i, ".mp4")}` : url;
   }
 
   function collectVideos(products) {
@@ -30,6 +30,18 @@
       (product.images || []).filter((src) => isVideoUrl(src)).forEach((url) => list.push({ url, product }));
     });
     return list;
+  }
+
+  // Which way up is each video? The poster tells us without downloading the video.
+  function probe(items) {
+    return Promise.all(items.map((item) => new Promise((resolve) => {
+      const image = new Image();
+      const done = (portrait) => resolve({ ...item, portrait });
+      const timer = setTimeout(() => done(true), 4000);
+      image.onload = () => { clearTimeout(timer); done(image.naturalHeight >= image.naturalWidth); };
+      image.onerror = () => { clearTimeout(timer); done(true); };
+      image.src = videoPoster(item.url, 120);
+    })));
   }
 
   // Videos play only while on screen.
@@ -44,12 +56,12 @@
             video.pause();
           }
         });
-      }, { rootMargin: "200px" })
+      }, { rootMargin: "300px" })
     : null;
 
   function bindVideo(video, item, width = 1280) {
     video.dataset.src = clip(item.url, width);
-    video.poster = videoPoster(item.url, width);
+    video.poster = videoPoster(item.url, Math.min(width, 1200));
     video.muted = true;
     watcher ? watcher.observe(video) : (video.src = video.dataset.src);
   }
@@ -61,6 +73,48 @@
     link.href = collectionUrl(product.category, brandOf(product));
     link.textContent = `${brandLabel(brandOf(product))} — ${product.name}`;
     return link;
+  }
+
+  function videoFigure(item, className, width) {
+    const figure = document.createElement("figure");
+    figure.className = className;
+    figure.style.setProperty("--poster", `url("${videoPoster(item.url, 200)}")`);
+    figure.innerHTML = "<video muted loop playsinline preload=\"none\"></video>";
+    bindVideo(figure.querySelector("video"), item, width);
+    figure.appendChild(captionLink(item));
+    return figure;
+  }
+
+  // Portrait videos in rows of up to three, landscape ones as full-width bands. Nothing is cropped.
+  function videoBlocks(items, { portraitFirst = true } = {}) {
+    const fragment = document.createDocumentFragment();
+    const portrait = items.filter((i) => i.portrait);
+    const landscape = items.filter((i) => !i.portrait);
+    const rails = [];
+    for (let i = 0; i < portrait.length; i += 3) {
+      const chunk = portrait.slice(i, i + 3);
+      const rail = document.createElement("section");
+      rail.className = `vrail vrail-${chunk.length}`;
+      rail.setAttribute("aria-label", "Vídeos");
+      chunk.forEach((item) => rail.appendChild(videoFigure(item, "vtile", 1080)));
+      rails.push(rail);
+    }
+    const bands = landscape.map((item) => {
+      const band = document.createElement("section");
+      band.className = "vband-wrap";
+      band.appendChild(videoFigure(item, "vband", 1920));
+      return band;
+    });
+    // Alternate: row, band, row, band…
+    const order = [];
+    const first = portraitFirst ? rails : bands;
+    const second = portraitFirst ? bands : rails;
+    for (let i = 0; i < Math.max(first.length, second.length); i++) {
+      if (first[i]) order.push(first[i]);
+      if (second[i]) order.push(second[i]);
+    }
+    order.forEach((node) => fragment.appendChild(node));
+    return fragment;
   }
 
   function brandGroups(products, category) {
@@ -79,11 +133,11 @@
     link.className = "brand-tile";
     link.href = collectionUrl(group.category, group.brand);
     link.innerHTML = `
-      <img src="${imageAt(cover.image, 900)}" alt="" loading="lazy" data-fallback-src="${cover.fallbackImage || "/assets/photos/women-01.jpg"}">
+      <img src="${imageAt(cover.image, 1200)}" srcset="${imageSrcset(cover.image, [600, 900, 1200])}" sizes="(max-width: 760px) 100vw, 25vw" alt="" loading="lazy" data-fallback-src="${cover.fallbackImage || "/assets/photos/women-01.jpg"}">
       <span class="brand-tile-name">${brandLabel(group.brand)}</span>
       <span class="brand-tile-meta">${categoryLabel(group.category)} · ${group.items.length} prendas</span>`;
     return link;
   }
 
-  window.dcostaShared = { brandLabel, slug, typeOf, brandOf, categoryLabel, collectionUrl, clip, collectVideos, bindVideo, captionLink, brandGroups, brandTile, OTHER };
+  window.dcostaShared = { brandLabel, slug, typeOf, brandOf, categoryLabel, collectionUrl, clip, collectVideos, probe, bindVideo, captionLink, videoBlocks, brandGroups, brandTile, OTHER };
 })();

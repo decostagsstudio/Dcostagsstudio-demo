@@ -14,18 +14,15 @@
     </header>`;
   }
 
-  function videoBand(videos) {
-    if (!videos.length) return null;
-    const item = videos[0];
-    const band = document.createElement("section");
-    band.className = "band band-video col-band";
-    band.innerHTML = "<video muted loop playsinline preload=\"none\"></video>";
-    S.bindVideo(band.querySelector("video"), item);
-    band.appendChild(S.captionLink(item));
-    return band;
+  async function videoBlocks(items) {
+    if (!items.length) return null;
+    const probed = await S.probe(items);
+    return S.videoBlocks(probed);
   }
 
-  function render(products) {
+  let token = 0;
+  async function render(products) {
+    const mine = ++token;
     const inCategory = products.filter((p) => p.category === category);
     const catName = S.categoryLabel(category);
     root.innerHTML = "";
@@ -33,12 +30,12 @@
     if (!brand) {
       document.title = `${catName} · DeCosta GS`;
       root.insertAdjacentHTML("beforeend", head(catName, `<a href="index.html">Inicio</a> / ${catName}`, `${inCategory.length} prendas · elige una marca`));
-      const band = videoBand(S.collectVideos(inCategory));
-      if (band) root.appendChild(band);
       const tiles = document.createElement("div");
       tiles.className = "brand-tiles";
       S.brandGroups(inCategory, category).forEach((group) => tiles.appendChild(S.brandTile(group)));
       root.appendChild(tiles);
+      const blocks = await videoBlocks(S.collectVideos(inCategory));
+      if (mine === token && blocks) root.appendChild(blocks);
       return;
     }
 
@@ -51,8 +48,9 @@
       `${items.length} prendas`,
     ));
 
-    const band = videoBand(S.collectVideos(items));
-    if (band) root.appendChild(band);
+    const blocks = await videoBlocks(S.collectVideos(items));
+    if (mine !== token) return;
+    if (blocks) root.appendChild(blocks);
 
     const groups = new Map();
     items.forEach((product) => {
@@ -85,8 +83,8 @@
   }
 
   let first = true;
-  window.dcostaRenderPage = function (products) {
-    render(products);
+  window.dcostaRenderPage = async function (products) {
+    await render(products);
     if (first) {
       first = false;
       requestAnimationFrame(() => {
