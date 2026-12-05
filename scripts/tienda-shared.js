@@ -71,10 +71,32 @@
       }, { rootMargin: "300px" })
     : null;
 
+  // Does this video have a sound track? Read the original file's index (at the start or the end of the file).
+  const audioCache = new Map();
+  async function readRange(src, range) {
+    const response = await fetch(src, { headers: { Range: range } });
+    return new TextDecoder("latin1").decode(new Uint8Array(await response.arrayBuffer()));
+  }
+  function hasAudio(src) {
+    if (!audioCache.has(src)) {
+      audioCache.set(src, (async () => {
+        try {
+          let text = await readRange(src, "bytes=0-524287");
+          if (!text.includes("moov")) text = await readRange(src, "bytes=-1048576");
+          return text.includes("soun");
+        } catch {
+          return false;
+        }
+      })());
+    }
+    return audioCache.get(src);
+  }
+
   // Browsers only autoplay muted videos: a button turns the sound on (one video at a time).
-  function addControls(host, video) {
+  function addControls(host, video, sourceUrl) {
     const bar = document.createElement("div");
     bar.className = "vcontrols";
+    bar.hidden = true;
     bar.innerHTML = `<button class="vbtn" type="button" data-sound aria-pressed="false" aria-label="Activar sonido">Sonido</button>`;
     bar.querySelector("[data-sound]").addEventListener("click", (event) => {
       const turnOn = video.muted;
@@ -92,6 +114,8 @@
       }
     });
     host.appendChild(bar);
+    // The button only appears on videos that really have sound.
+    hasAudio(sourceUrl).then((audible) => { bar.hidden = !audible; });
   }
 
   function bindVideo(video, item, width = 1280) {
@@ -117,7 +141,7 @@
     figure.innerHTML = "<video muted loop playsinline preload=\"none\"></video>";
     bindVideo(figure.querySelector("video"), item, width);
     figure.appendChild(captionLink(item));
-    addControls(figure, figure.querySelector("video"));
+    addControls(figure, figure.querySelector("video"), item.url);
     return figure;
   }
 

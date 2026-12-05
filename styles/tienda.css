@@ -245,7 +245,7 @@ isolation:isolate;
 .vtile{aspect-ratio:3 / 4;}
 .vband{
 aspect-ratio:16 / 9;
-max-height:calc(100svh - var(--header-h));
+
 }
 .vband-wrap{margin-top:2px;}
 .vtile::before,
@@ -321,3 +321,5 @@ transition:background .2s,color .2s;
 .hero > .vcontrols{bottom:120px;}
 .vtile .vcontrols{right:10px;bottom:10px;}
 }
+
+.vcontrols[hidden]{display:none;}
