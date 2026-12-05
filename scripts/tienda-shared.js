@@ -75,7 +75,7 @@
   function addControls(host, video) {
     const bar = document.createElement("div");
     bar.className = "vcontrols";
-    bar.innerHTML = `<button class="vbtn" type="button" data-sound aria-pressed="false" aria-label="Activar sonido">Sonido</button><button class="vbtn" type="button" data-full aria-label="Pantalla completa">Ampliar</button>`;
+    bar.innerHTML = `<button class="vbtn" type="button" data-sound aria-pressed="false" aria-label="Activar sonido">Sonido</button>`;
     bar.querySelector("[data-sound]").addEventListener("click", (event) => {
       const turnOn = video.muted;
       document.querySelectorAll("video").forEach((other) => { other.muted = true; });
@@ -90,10 +90,6 @@
         event.currentTarget.setAttribute("aria-pressed", "true");
         event.currentTarget.textContent = "Silenciar";
       }
-    });
-    bar.querySelector("[data-full]").addEventListener("click", () => {
-      if (video.requestFullscreen) video.requestFullscreen().catch(() => {});
-      else if (video.webkitEnterFullscreen) video.webkitEnterFullscreen();
     });
     host.appendChild(bar);
   }

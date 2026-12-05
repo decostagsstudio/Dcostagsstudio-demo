@@ -317,7 +317,6 @@ transition:background .2s,color .2s;
 }
 .vbtn:hover,
 .vbtn[aria-pressed="true"]{background:#fff;color:#000;}
-video:fullscreen{object-fit:contain !important;background:#000;}
 @media (max-width:760px){
 .hero > .vcontrols{bottom:120px;}
 .vtile .vcontrols{right:10px;bottom:10px;}
