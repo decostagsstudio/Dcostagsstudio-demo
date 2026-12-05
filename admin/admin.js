@@ -1533,6 +1533,289 @@ function convertSupplierOrderRows(rows) {
   return { rows: [header, ...out], lines, skipped, supplier: "pedido de proveedor" };
 }
 
+/* ---------- Subir fotos por carpeta ---------- */
+// Photos are matched to products by file name:
+//  - supplier photos: F_<style>_<x>_<colour>_<view>.jpg -> reference "<style>-<colour>"
+//  - own photos: a file name that starts with the product reference (VES-001.jpg, VES-001_2.jpg)
+
+const PHOTO_VIEW_ORDER = ["front_1", "front", "back_1", "detail", "creative", "back", "front full", "detail_1", "front_2", "back_2"];
+const PHOTO_EXTENSIONS = /\.(jpe?g|png|webp)$/i;
+let photoUploadState = null;
+
+function photoViewRank(view) {
+  const key = String(view || "").toLowerCase().replace(/\s+/g, " ").trim();
+  const index = PHOTO_VIEW_ORDER.indexOf(key);
+  if (index >= 0) return index;
+  const number = /(\d+)$/.exec(key);
+  return 20 + (number ? Number(number[1]) : 0);
+}
+
+function hasOwnPhoto(product) {
+  const image = String(product?.image || "");
+  return Boolean(image) && !/\/assets\/photos\//.test(image);
+}
+
+function matchPhotosToProducts(files, products) {
+  const byRef = new Map();
+  products.forEach((p) => {
+    const ref = String(p.reference || "").trim().toLowerCase();
+    if (ref) byRef.set(ref, p);
+  });
+  const refs = [...byRef.keys()].sort((a, b) => b.length - a.length);
+  const groups = new Map();
+  const unmatched = [];
+  let ignored = 0;
+
+  files.forEach((file) => {
+    if (!PHOTO_EXTENSIONS.test(file.name)) {
+      ignored += 1;
+      return;
+    }
+    const base = file.name.replace(PHOTO_EXTENSIONS, "");
+    let product = null;
+    let view = "";
+    const supplier = /^F_(\d+)_[A-Za-z]+_(\d+)_(.+)$/.exec(base);
+    if (supplier) {
+      product = byRef.get(`${supplier[1]}-${supplier[2]}`) || null;
+      view = supplier[3];
+    }
+    if (!product) {
+      const lower = base.toLowerCase();
+      const ref = refs.find((r) => lower === r || (lower.startsWith(r) && /^[\s_.\-()]/.test(lower.slice(r.length))));
+      if (ref) {
+        product = byRef.get(ref);
+        view = lower.slice(ref.length).replace(/^[\s_.\-()]+/, "") || "front_1";
+      }
+    }
+    if (!product) {
+      unmatched.push(file);
+      return;
+    }
+    const key = String(product.id);
+    if (!groups.has(key)) groups.set(key, { product, photos: [] });
+    groups.get(key).photos.push({ file, view, rank: photoViewRank(view) });
+  });
+
+  groups.forEach((group) => group.photos.sort((a, b) => a.rank - b.rank || a.file.name.localeCompare(b.file.name)));
+  return { groups: [...groups.values()], unmatched, ignored };
+}
+
+async function resizePhoto(file, maxSide = 1500) {
+  try {
+    const bitmap = await createImageBitmap(file);
+    const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
+    if (scale === 1 && file.size < 900 * 1024) {
+      bitmap.close?.();
+      return file;
+    }
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(bitmap.width * scale);
+    canvas.height = Math.round(bitmap.height * scale);
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    bitmap.close?.();
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.85));
+    return blob ? new File([blob], file.name.replace(PHOTO_EXTENSIONS, ".jpg"), { type: "image/jpeg" }) : file;
+  } catch {
+    return file;
+  }
+}
+
+function renderPhotoPreview(match, products, files) {
+  const shell = document.querySelector("#product-form-shell");
+  if (!shell) return;
+  const withoutPhotoInCatalog = products.filter((p) => !hasOwnPhoto(p)).length;
+  const totalPhotos = match.groups.reduce((sum, g) => sum + g.photos.length, 0);
+  const missing = products.filter((p) => !hasOwnPhoto(p) && !match.groups.some((g) => String(g.product.id) === String(p.id)));
+  const thumbs = match.groups.slice(0, 18);
+  const urls = [];
+
+  shell.innerHTML = `
+    <section class="import-preview" aria-labelledby="photos-title">
+      <div class="import-head">
+        <div>
+          <p class="eyebrow">Subir fotos</p>
+          <h3 id="photos-title">Fotos encontradas</h3>
+          <p class="muted">${plural(files.length, "archivo", "archivos")} en la carpeta</p>
+        </div>
+        <button type="button" class="btn btn-soft" data-photos-cancel>Cancelar</button>
+      </div>
+      <div class="kpi-grid import-stats">
+        <div class="card"><p class="kpi-label">Prendas con fotos</p><p class="kpi-value">${match.groups.length}</p></div>
+        <div class="card"><p class="kpi-label">Fotos emparejadas</p><p class="kpi-value">${totalPhotos}</p></div>
+        <div class="card"><p class="kpi-label">Fotos sin prenda</p><p class="kpi-value">${match.unmatched.length}</p></div>
+        <div class="card"><p class="kpi-label">Prendas aún sin foto</p><p class="kpi-value">${Math.max(0, missing.length)}</p></div>
+      </div>
+      <p class="import-note">Cada foto se asigna a su prenda por el nombre del archivo: el número de modelo y de color del proveedor (F_17154493_M_4651326_Front.jpg) o la referencia de la prenda al principio del nombre (VES-001.jpg, VES-001_2.jpg). La primera foto de cada prenda es la que se ve en la tienda.${match.unmatched.length ? ` Las ${match.unmatched.length} fotos sin prenda son de artículos que no están en el catálogo; impórtalos primero desde Excel.` : ""}${match.ignored ? ` Se ignoran ${plural(match.ignored, "archivo que no es foto", "archivos que no son fotos")} (vídeos…).` : ""}</p>
+      ${thumbs.length ? `<div class="photo-match-grid">
+        ${thumbs.map((g, i) => `<figure>
+          <img data-thumb="${i}" alt="">
+          <figcaption><strong>${escapeHtml(g.product.name || "")}</strong><span>${escapeHtml(g.product.color || "")} · ${escapeHtml(g.product.reference || "")}</span><span>${plural(g.photos.length, "foto", "fotos")}</span></figcaption>
+        </figure>`).join("")}
+      </div>${match.groups.length > thumbs.length ? `<p class="muted">Y ${plural(match.groups.length - thumbs.length, "prenda más", "prendas más")}.</p>` : ""}` : ""}
+      <fieldset class="import-mode">
+        <legend>Opciones</legend>
+        <label class="import-check"><input type="checkbox" id="photos-only-missing" checked> <span>Solo prendas que aún no tienen foto (${withoutPhotoInCatalog} en el catálogo). Desmárcalo para sustituir también las fotos actuales.</span></label>
+        <label class="import-check"><input type="checkbox" id="photos-activate" checked> <span>Mostrar en la tienda cada prenda en cuanto tenga su foto.</span></label>
+        <label class="import-check is-select"><span>Fotos por prenda</span>
+          <select id="photos-max">
+            <option value="1">1 (solo la principal)</option>
+            <option value="3">3</option>
+            <option value="5" selected>5</option>
+            <option value="8">Todas (hasta 8)</option>
+          </select>
+        </label>
+      </fieldset>
+      <div class="photo-progress" hidden>
+        <div class="photo-progress-bar"><span></span></div>
+        <p class="photo-progress-text muted"></p>
+      </div>
+      <div class="import-actions">
+        <button type="button" class="btn btn-soft" data-photos-cancel>Cancelar</button>
+        <button type="button" class="btn" id="btn-start-photos" ${match.groups.length ? "" : "disabled"}>Subir fotos</button>
+      </div>
+    </section>
+  `;
+
+  thumbs.forEach((g, i) => {
+    const url = URL.createObjectURL(g.photos[0].file);
+    urls.push(url);
+    const img = shell.querySelector(`[data-thumb="${i}"]`);
+    if (img) img.src = url;
+  });
+  const releaseThumbs = () => urls.forEach((url) => URL.revokeObjectURL(url));
+  shell.scrollIntoView({ behavior: "smooth", block: "start" });
+
+  shell.querySelectorAll("[data-photos-cancel]").forEach((btn) => btn.addEventListener("click", () => {
+    if (photoUploadState?.running) {
+      photoUploadState.cancelled = true;
+      btn.textContent = "Parando…";
+      return;
+    }
+    releaseThumbs();
+    shell.innerHTML = "";
+  }));
+
+  shell.querySelector("#btn-start-photos")?.addEventListener("click", async (event) => {
+    const button = event.currentTarget;
+    const onlyMissing = shell.querySelector("#photos-only-missing")?.checked;
+    const activate = shell.querySelector("#photos-activate")?.checked;
+    const maxPhotos = Number(shell.querySelector("#photos-max")?.value || 5);
+    const catalog = await getProducts();
+    const index = new Map(catalog.map((p, i) => [String(p.id), i]));
+    const queue = match.groups.filter((g) => index.has(String(g.product.id)) && (!onlyMissing || !hasOwnPhoto(catalog[index.get(String(g.product.id))])));
+    if (!queue.length) {
+      showToast("Todas esas prendas ya tienen foto.");
+      return;
+    }
+
+    const progress = shell.querySelector(".photo-progress");
+    const bar = shell.querySelector(".photo-progress-bar span");
+    const text = shell.querySelector(".photo-progress-text");
+    progress.hidden = false;
+    button.disabled = true;
+    shell.querySelectorAll("fieldset input, fieldset select").forEach((el) => { el.disabled = true; });
+    const guard = (e) => { e.preventDefault(); e.returnValue = ""; };
+    window.addEventListener("beforeunload", guard);
+    photoUploadState = { running: true, cancelled: false };
+
+    let done = 0;
+    let uploadedPhotos = 0;
+    let sinceSave = 0;
+    const failed = [];
+    let fatal = "";
+    const update = () => {
+      bar.style.width = `${Math.round((done / queue.length) * 100)}%`;
+      text.textContent = `Subiendo ${done} de ${queue.length} prendas · ${uploadedPhotos} fotos${failed.length ? ` · ${failed.length} con error` : ""}. No cierres esta página.`;
+    };
+    update();
+
+    const saveProgress = async () => {
+      if (!sinceSave) return;
+      sinceSave = 0;
+      await saveProducts(catalog);
+    };
+
+    const worker = async () => {
+      while (queue.length && !photoUploadState.cancelled && !fatal) {
+        const group = queue.shift();
+        try {
+          const files = await Promise.all(group.photos.slice(0, maxPhotos).map((p) => resizePhoto(p.file)));
+          const result = await window.DCOSTA_STORE_API.uploadProductImages(files);
+          const urlsUploaded = Array.isArray(result?.urls) ? result.urls.filter(Boolean) : [];
+          if (!urlsUploaded.length) throw new Error("Sin URLs");
+          const i = index.get(String(group.product.id));
+          catalog[i] = {
+            ...catalog[i],
+            image: urlsUploaded[0],
+            images: urlsUploaded.slice(1),
+            ...(activate ? { isActive: true } : {}),
+          };
+          uploadedPhotos += urlsUploaded.length;
+          sinceSave += 1;
+        } catch (error) {
+          const status = getApiErrorStatus(error);
+          if (status === 401) fatal = "La sesión ha caducado. Cierra sesión, vuelve a entrar y repite: las prendas ya subidas se saltarán.";
+          else if (status === 403) fatal = "Tu usuario no tiene permiso para subir fotos.";
+          else if (status === 503) fatal = "El almacenamiento de fotos (Cloudinary) no está configurado en el servidor.";
+          else if (/API mode/i.test(error?.message || "")) fatal = "Las fotos solo se pueden subir desde la web publicada, no desde la copia local.";
+          else failed.push(group.product.name || group.product.reference);
+        }
+        done += 1;
+        update();
+        if (sinceSave >= 15) {
+          try {
+            await saveProgress();
+          } catch {
+            fatal = "No se pudo guardar el catálogo. Revisa la conexión y vuelve a intentarlo: las prendas ya guardadas se saltarán.";
+          }
+        }
+      }
+    };
+
+    try {
+      await Promise.all([worker(), worker(), worker()]);
+      await saveProgress();
+    } catch {
+      fatal = fatal || "No se pudo guardar el catálogo.";
+    }
+    window.removeEventListener("beforeunload", guard);
+    photoUploadState = null;
+    releaseThumbs();
+
+    const okCount = done - failed.length;
+    addAuditLog("PRODUCT_PHOTOS_UPLOADED", `Fotos subidas por carpeta: ${uploadedPhotos} fotos en ${okCount} prendas${failed.length ? `, ${failed.length} con error` : ""}.`);
+    if (fatal) {
+      text.textContent = `${fatal} Guardadas hasta ahora: ${okCount} prendas.`;
+      showToast(fatal);
+      return;
+    }
+    showToast(`Fotos subidas: ${okCount} prendas${failed.length ? `, ${failed.length} con error` : ""}`);
+    if (failed.length) {
+      text.textContent = `Hecho. No se pudieron subir: ${failed.slice(0, 10).join(", ")}${failed.length > 10 ? "…" : ""}. Vuelve a subir la carpeta para reintentarlas.`;
+      return;
+    }
+    selectedProducts.clear();
+    renderProductos();
+  });
+}
+
+async function handlePhotoFolder(fileList) {
+  const files = Array.from(fileList || []);
+  if (!files.length) return;
+  const products = await getProducts();
+  const match = matchPhotosToProducts(files, products);
+  if (!match.groups.length) {
+    showToast(match.unmatched.length
+      ? "Ninguna foto coincide con las referencias del catálogo. Importa antes el Excel de esas prendas."
+      : "No hay fotos JPG, PNG o WEBP en esa carpeta.");
+    return;
+  }
+  renderPhotoPreview(match, products, files);
+}
+
 async function handleProductImportFile(file) {
   if (!file) return;
   if (!window.DCOSTA_SHEET) {
@@ -1591,6 +1874,8 @@ async function renderProductos() {
           <button id="btn-export-products" class="btn btn-soft">Exportar Excel</button>
           <button id="btn-template-products" class="btn btn-soft">Plantilla Excel</button>
           <label class="btn btn-soft" for="import-products">Importar Excel</label>
+          <label class="btn btn-soft" for="upload-photos">Subir fotos</label>
+          <input id="upload-photos" class="file-input" type="file" multiple webkitdirectory>
           <input id="import-products" class="file-input" type="file" accept=".xlsx,.csv,.txt,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv">
           <button id="btn-new-product" class="btn">Nuevo producto</button>
         </div>
@@ -1771,6 +2056,11 @@ async function renderProductos() {
     if (!window.DCOSTA_SHEET) return showToast("No se pudo cargar el generador de Excel. Recarga la página.");
     downloadBlob(window.DCOSTA_SHEET.writeXlsx([productSheet([]), instructionsSheet()]), "decosta-gs-plantilla-productos.xlsx");
     showToast("Plantilla Excel descargada");
+  });
+  document.querySelector("#upload-photos")?.addEventListener("change", async (event) => {
+    const files = Array.from(event.target.files || []);
+    event.target.value = "";
+    await handlePhotoFolder(files);
   });
   document.querySelector("#import-products")?.addEventListener("change", async (event) => {
     const file = event.target.files?.[0];

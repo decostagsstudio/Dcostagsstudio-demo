@@ -45,3 +45,14 @@ El *Order history* del portal de Bestseller (Pieces, Only & Sons, Vila, Object�
 ## Validar un CSV fuera del panel
 
 `node scripts/validate-product-import.mjs archivo.csv` valida un CSV con las columnas en inglés. Ya no es necesario, porque la vista previa del panel hace la misma comprobación.
+
+## Subir fotos por carpeta
+
+**Administración → Productos → Subir fotos** abre un selector de carpeta. Se puede elegir la carpeta de una marca o la carpeta general con todas las marcas dentro. Cada foto se asigna sola a su prenda por el nombre del archivo:
+
+- Fotos del proveedor: `F_17154493_M_4651326_Front_1.jpg` se asigna a la prenda con referencia `17154493-4651326`, la que crea la importación del pedido.
+- Fotos propias: un nombre que empiece por la referencia (`VES-001.jpg`, `VES-001_2.jpg`, `VES-001 espalda.jpg`).
+
+Antes de subir se ve una vista previa con miniaturas de cada prenda y su número de fotos. La foto principal es la de la modelo de frente (`Front_1`), seguida de la prenda sola (`Front`), la espalda, el detalle, etc. Las fotos se reducen en el navegador a 1500 px antes de subirlas a Cloudinary, se guardan cada 15 prendas y, si se corta, basta con volver a elegir la carpeta: por defecto se saltan las prendas que ya tienen foto. Los vídeos se ignoran.
+
+La subida necesita la web publicada (no funciona en la copia local) y Cloudinary configurado en Render (`CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`).
