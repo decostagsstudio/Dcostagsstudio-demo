@@ -1775,10 +1775,39 @@ function renderPhotoPreview(match, products, files) {
     };
     update();
 
-    const saveProgress = async () => {
-      if (!sinceSave) return;
-      sinceSave = 0;
-      await saveProducts(catalog);
+    // Saves one at a time. A failed save is retried, and what was not saved
+    // stays pending so the next save (or the final one) includes it.
+    const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    let saveQueue = Promise.resolve();
+    const saveProgress = () => {
+      const run = async () => {
+        if (!sinceSave) return;
+        const pending = sinceSave;
+        let lastError;
+        for (let attempt = 0; attempt < 4; attempt += 1) {
+          try {
+            await saveProducts(catalog);
+            sinceSave = Math.max(0, sinceSave - pending);
+            return;
+          } catch (error) {
+            lastError = error;
+            const status = getApiErrorStatus(error);
+            if (status === 400 || status === 401 || status === 403) break;
+            await wait(2500 * (attempt + 1));
+          }
+        }
+        throw lastError;
+      };
+      const result = saveQueue.then(run);
+      saveQueue = result.catch(() => {});
+      return result;
+    };
+    const saveFailureMessage = (error) => {
+      const status = getApiErrorStatus(error);
+      if (status === 401) return "La sesión ha caducado. Cierra sesión, vuelve a entrar y repite: las prendas ya subidas se saltarán.";
+      if (status === 403) return "Tu usuario no tiene permiso para guardar productos.";
+      if (status === 400) return "El servidor rechazó el catálogo por un dato no válido.";
+      return `No se pudo guardar el catálogo en el servidor${status ? ` (error ${status})` : " (sin conexión)"}. Vuelve a elegir la carpeta: las prendas ya guardadas se saltarán.`;
     };
 
     const worker = async () => {
@@ -1826,18 +1855,20 @@ function renderPhotoPreview(match, products, files) {
         if (sinceSave >= 15) {
           try {
             await saveProgress();
-          } catch {
-            fatal = "No se pudo guardar el catálogo. Revisa la conexión y vuelve a intentarlo: las prendas ya guardadas se saltarán.";
+          } catch (error) {
+            const status = getApiErrorStatus(error);
+            // Session or permission problems stop the run; anything else is retried at the next checkpoint.
+            if (status === 400 || status === 401 || status === 403) fatal = saveFailureMessage(error);
           }
         }
       }
     };
 
+    await Promise.all([worker(), worker(), worker()]);
     try {
-      await Promise.all([worker(), worker(), worker()]);
       await saveProgress();
-    } catch {
-      fatal = fatal || "No se pudo guardar el catálogo.";
+    } catch (error) {
+      fatal = fatal || saveFailureMessage(error);
     }
     window.removeEventListener("beforeunload", guard);
     photoUploadState = null;

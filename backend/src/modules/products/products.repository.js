@@ -38,14 +38,17 @@ export async function replaceProducts(products) {
   const client = await db.connect();
   try {
     await client.query("BEGIN");
+    // Only one catalogue save at a time: a second one waits for the first to finish.
+    await client.query("SELECT pg_advisory_xact_lock(8301)");
     await client.query("DELETE FROM products");
-    for (const p of products) {
-      await client.query(
-        `INSERT INTO products
-          (id, reference, name, category, category_label, price, sale_price, is_featured, is_active, color, material, fit, badge, care, stock, image, images, description, sizes, size_stock)
-         VALUES
-          ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20)`,
-        [
+
+    // Insert blocks of rows instead of one query per product.
+    const columns = 20;
+    const blockSize = 40;
+    for (let start = 0; start < products.length; start += blockSize) {
+      const values = [];
+      const rows = products.slice(start, start + blockSize).map((p, rowIndex) => {
+        values.push(
           p.id,
           p.reference || "",
           p.name,
@@ -66,7 +69,15 @@ export async function replaceProducts(products) {
           p.description || "",
           p.sizes || [],
           p.sizeStock || {},
-        ],
+        );
+        const offset = rowIndex * columns;
+        return `(${Array.from({ length: columns }, (_, i) => `$${offset + i + 1}`).join(",")})`;
+      });
+      await client.query(
+        `INSERT INTO products
+          (id, reference, name, category, category_label, price, sale_price, is_featured, is_active, color, material, fit, badge, care, stock, image, images, description, sizes, size_stock)
+         VALUES ${rows.join(",")}`,
+        values,
       );
     }
     await client.query("COMMIT");
