@@ -1,45 +1,47 @@
-# Importacion de productos
+# Importar productos desde Excel
 
-Usa `data/products-import-template.csv` como plantilla base. Ahora mismo solo contiene cabeceras porque todavia no hay catalogo real.
+En **Administración → Productos** hay tres botones:
 
-## Archivos
+- **Plantilla Excel**: descarga `decosta-gs-plantilla-productos.xlsx`, con la hoja *Productos* vacía y una hoja *Instrucciones* que explica cada columna.
+- **Exportar Excel**: descarga el catálogo actual con las mismas columnas. Es la forma más cómoda de hacer cambios en bloque: exportar, editar y volver a importar.
+- **Importar Excel**: acepta `.xlsx` y CSV (con coma, punto y coma o tabulador; UTF-8 o Windows-1252).
 
-- `data/products-import-template.csv`: plantilla vacia para rellenar con producto real.
-- `data/products-import-sample-validation.csv`: muestra de 3 productos de prueba, marcada con `VALIDACION`, para revisar formato sin tratarla como catalogo definitivo.
-- `scripts/validate-product-import.mjs`: validacion local del CSV antes de importarlo desde admin.
+Al importar no se guarda nada hasta confirmar. Antes se ve una vista previa con los productos nuevos, los que cambian, los que no cambian y los errores de cada fila. Las filas con errores no se importan.
 
-## Validar un CSV
+## Columnas
 
-```bash
-node scripts/validate-product-import.mjs data/products-import-sample-validation.csv
-```
+| Columna | Qué poner |
+| --- | --- |
+| Referencia | Código único. Sirve para actualizar el producto en importaciones posteriores. |
+| Nombre | Obligatorio en productos nuevos. |
+| Categoría | Mujer, Hombre, Carteras o Bolsos (también vale women/men/wallets/bags). |
+| Precio / Precio oferta | En euros: `59,90`, `59.90` o `1.234,50`. La oferta no puede ser mayor que el precio. |
+| Tallas y unidades | `S:3 \| M:5 \| L:0`. También vale `S 3, M 5`. Para bolsos: `Única:4`. |
+| Color, Material, Corte, Etiqueta, Cuidados, Disponibilidad, Descripción | Opcionales. |
+| Visible en tienda / Destacado | Sí o No. |
+| Imagen principal / Más imágenes | Enlaces `https://…`, varios separados por `\|`. Sin foto se muestra una foto de muestra de la categoría. |
+| ID | Interno. No se cambia; vacío en productos nuevos. |
 
-El validador comprueba cabeceras, categorias, precios, URLs de imagen, tallas, stock por talla, duplicados y visibilidad (`isActive`). Solo valida la sintaxis de las URLs; no descarga las imagenes.
+Los nombres de columna no distinguen mayúsculas ni tildes, y se aceptan los nombres en inglés del CSV antiguo (`id`, `reference`, `price`, `sizeStock`, `image_url`…).
 
-## Flujo cuando exista catalogo real
+## Actualizar y reemplazar
 
-1. Copia `data/products-import-template.csv`.
-2. Rellena primero 2 o 3 productos reales.
-3. Ejecuta el validador sobre ese CSV.
-4. Entra en admin > Productos > Importar CSV.
-5. Comprueba en admin: imagen principal, galeria, tallas, unidades por talla, precio, oferta y estado.
-6. Comprueba en tienda: solo aparecen los productos con `isActive=true`.
-7. Cuando el piloto este correcto, importa el catalogo completo.
+- **Añadir y actualizar** (por defecto): las filas cuya Referencia o ID ya existe actualizan ese producto; el resto se añade. Los productos que no están en el archivo no se tocan.
+- Solo se cambian las columnas que tiene el archivo. Por ejemplo, un Excel con solo *Referencia* y *Precio* actualiza precios sin tocar nada más.
+- **Reemplazar todo el catálogo**: borra los productos que no estén en el archivo. Pide confirmación.
 
-## Reglas de datos
+## Pedidos de proveedor (Bestseller)
 
-- `id` y `reference` deben ser unicos.
-- Categorias admitidas: `women`, `men`, `wallets`, `bags`.
-- `sizeStock` usa formato `S:3|M:5|L:2`.
-- `sizes` debe contener las mismas tallas que `sizeStock`.
-- `isActive=false` oculta el producto en tienda, pero sigue disponible en admin.
-- `salePrice` puede quedar vacio; si existe, debe ser menor o igual que `price`.
-- `image_url` se acepta como alias de `image` y tiene prioridad si ambas columnas vienen rellenas.
-- `images` admite varias URLs separadas por `|`.
+El *Order history* del portal de Bestseller (Pieces, Only & Sons, Vila, Object…) se puede subir tal cual. Se detecta por sus columnas (`Style number`, `Size`, `RRP`, `Quantity`) y se convierte así:
 
-## Avisos importantes
+- Una prenda por modelo y color. La referencia es `Style number-Colour Number`.
+- Nombre en español, formado por la subcategoría y el modelo (por ejemplo, *Chaqueta vaquera Elma*).
+- Precio: el PVP recomendado (`RRP`).
+- Tallas: las unidades pedidas de cada talla, sumando las líneas repetidas. En vaqueros la talla incluye el largo (`30/32`).
+- Material, cuidados, color, corte y marca (en Etiqueta) salen del archivo.
+- Se excluyen las líneas de Marketing (perchas, bolsas, expositores).
+- Las prendas nuevas se guardan ocultas en la tienda, porque el archivo no trae fotos, salvo que se marque «Mostrar ya en la tienda» en la vista previa.
 
-- La importacion reemplaza el catalogo completo por el contenido del CSV.
-- La importacion CSV no sube archivos de imagen ni guarda binarios en Express. Solo importa URLs.
-- Para catalogo grande, conviene usar URLs finales de Cloudinary optimizadas en `image_url` e `images`.
-- Tambien puedes subir imagenes desde admin > Productos al crear o editar producto; el backend las envia a Cloudinary y devuelve URLs `webp`.
+## Validar un CSV fuera del panel
+
+`node scripts/validate-product-import.mjs archivo.csv` valida un CSV con las columnas en inglés. Ya no es necesario, porque la vista previa del panel hace la misma comprobación.

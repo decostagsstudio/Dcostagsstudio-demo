@@ -958,3 +958,176 @@ select {
     align-items: flex-start;
   }
 }
+
+/* =========================================================
+   Product import preview
+   ========================================================= */
+
+.import-preview {
+  display: grid;
+  gap: 18px;
+  margin: 4px 0 24px;
+  padding: 24px;
+  border: 1px solid var(--ink);
+  background: var(--paper);
+}
+
+.import-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.import-head .eyebrow {
+  margin-bottom: 6px;
+  color: var(--muted);
+  font-size: 10px;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+}
+
+.import-head h3 {
+  margin-bottom: 4px;
+  font-size: 18px;
+  font-weight: 400;
+  letter-spacing: .02em;
+  text-transform: uppercase;
+}
+
+.import-stats {
+  margin: 0;
+}
+
+.import-stats .card.is-error .kpi-value {
+  color: var(--danger);
+}
+
+.import-note {
+  padding: 12px 14px;
+  border-left: 2px solid var(--ink);
+  background: var(--wash);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.import-note.is-error {
+  border-left-color: var(--danger);
+}
+
+.import-table {
+  max-height: 460px;
+  overflow: auto;
+}
+
+.import-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--paper);
+}
+
+.import-table td {
+  vertical-align: top;
+}
+
+.import-table tr.row-error td {
+  background: #fdf6f5;
+}
+
+.pill.import-error {
+  color: var(--danger);
+}
+
+.import-messages {
+  margin-top: 6px;
+  padding-left: 14px;
+  color: var(--warn);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.import-messages li.is-error {
+  color: var(--danger);
+}
+
+.import-mode {
+  display: grid;
+  gap: 10px;
+  padding: 0;
+  border: 0;
+}
+
+.import-mode legend {
+  margin-bottom: 10px;
+  color: var(--muted);
+  font-size: 10px;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+}
+
+.import-mode label {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  cursor: pointer;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.import-mode label:has(input:checked) {
+  border-color: var(--ink);
+}
+
+.import-mode input {
+  margin-top: 2px;
+  accent-color: var(--ink);
+}
+
+.import-mode strong {
+  display: block;
+  font-weight: 500;
+}
+
+.import-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.import-actions .btn[disabled] {
+  opacity: .4;
+  cursor: not-allowed;
+}
+
+@media (max-width: 760px) {
+  .import-preview {
+    padding: 16px;
+  }
+
+  .import-head > .btn {
+    display: none;
+  }
+
+  .import-actions .btn {
+    flex: 1;
+  }
+}
+
+.import-check {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+  font-size: 12px;
+  line-height: 1.5;
+  cursor: pointer;
+}
+
+.import-check input {
+  margin-top: 2px;
+  accent-color: var(--ink);
+}

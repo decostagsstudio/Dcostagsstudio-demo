@@ -81,7 +81,6 @@ const salesByYear = [
   { label: "2026", amount: 47100 },
 ];
 
-const PRODUCT_CSV_HEADERS = ["id", "reference", "name", "category", "categoryLabel", "price", "salePrice", "isFeatured", "isActive", "stock", "color", "material", "fit", "badge", "care", "sizes", "sizeStock", "image", "image_url", "images", "description"];
 
 function load(key, fallback) {
   try {
@@ -874,99 +873,686 @@ async function processScheduledProductPublishes() {
   addAuditLog("PRODUCT_SCHEDULE_EXECUTED", `Ejecución de ${due.length} programación(es).`);
 }
 
-function toCsvValue(value) {
-  const text = String(value ?? "");
-  if (text.includes(",") || text.includes('"') || text.includes("\n")) {
-    return `"${text.replaceAll('"', '""')}"`;
+/* ---------- Importar / exportar productos con Excel ---------- */
+
+const PRODUCT_SHEET_NAME = "Productos";
+const PRODUCT_SHEET_COLUMNS = [
+  { key: "reference", label: "Referencia", width: 14, aliases: ["ref", "sku", "codigo", "cod"], help: "Código único de la prenda. Sirve para actualizarla después.", example: "VES-001" },
+  { key: "name", label: "Nombre", width: 34, aliases: ["producto", "articulo", "nombre producto", "titulo"], help: "Obligatorio.", example: "Vestido midi lino" },
+  { key: "category", label: "Categoría", width: 12, aliases: ["categoria", "seccion"], help: "Mujer, Hombre, Carteras o Bolsos.", example: "Mujer" },
+  { key: "price", label: "Precio", width: 10, aliases: ["pvp", "precio venta", "importe"], help: "En euros. Vale 59,90 o 59.90.", example: 59.9 },
+  { key: "salePrice", label: "Precio oferta", width: 13, aliases: ["oferta", "precio rebajado", "rebaja", "sale price"], help: "Opcional. Déjalo vacío si no está rebajado.", example: "" },
+  { key: "sizeStock", label: "Tallas y unidades", width: 28, aliases: ["stock por talla", "unidades por talla", "tallas unidades", "size stock"], help: "Talla:unidades separadas por |. Ejemplo S:3 | M:5 | L:0. Para bolsos: Única:4", example: "S:3 | M:5 | L:2" },
+  { key: "color", label: "Color", width: 12, aliases: ["colores"], help: "Opcional.", example: "Blanco" },
+  { key: "material", label: "Material", width: 16, aliases: ["composicion", "tejido"], help: "Opcional.", example: "100% lino" },
+  { key: "fit", label: "Corte", width: 16, aliases: ["fit", "patron", "silueta"], help: "Opcional.", example: "Corte midi" },
+  { key: "badge", label: "Etiqueta", width: 12, aliases: ["badge", "distintivo"], help: "Opcional. Ejemplo: Nuevo, Oferta.", example: "Nuevo" },
+  { key: "care", label: "Cuidados", width: 18, aliases: ["lavado", "cuidado"], help: "Opcional.", example: "Lavar en frío" },
+  { key: "stock", label: "Disponibilidad", width: 18, aliases: ["estado stock", "stock texto"], help: "Texto que verá el cliente. Por defecto: Disponible.", example: "Disponible" },
+  { key: "isActive", label: "Visible en tienda", width: 10, aliases: ["visible", "activo", "publicado", "is active"], help: "Sí o No. Si está vacío: Sí.", example: "Sí" },
+  { key: "isFeatured", label: "Destacado", width: 10, aliases: ["destacada", "portada", "is featured"], help: "Sí o No. Si está vacío: No.", example: "No" },
+  { key: "image", label: "Imagen principal", width: 40, aliases: ["imagen", "foto", "foto principal", "url imagen"], help: "Enlace (https://…) a la foto. Si está vacío se usa una foto de muestra.", example: "https://…/vestido.jpg" },
+  { key: "images", label: "Más imágenes", width: 40, aliases: ["imagenes", "galeria", "fotos", "otras imagenes"], help: "Opcional. Varios enlaces separados por |.", example: "" },
+  { key: "description", label: "Descripción", width: 50, aliases: ["descripcion", "detalle"], help: "Opcional.", example: "Vestido de lino con escote cuadrado." },
+  { key: "id", label: "ID", width: 22, aliases: ["identificador"], help: "Interno. No lo cambies; déjalo vacío en productos nuevos.", example: "" },
+];
+// Extra columns accepted on import only (old CSV files).
+const PRODUCT_SHEET_EXTRA = [
+  { key: "sizes", aliases: ["tallas", "sizes"] },
+  { key: "imageUrl", aliases: ["image url", "image_url"] },
+  { key: "categoryLabel", aliases: ["category label", "nombre categoria"] },
+];
+const PRODUCT_CATEGORY_LABELS = { women: "Mujer", men: "Hombre", wallets: "Carteras", bags: "Bolsos" };
+const PRODUCT_CATEGORY_ALIASES = {
+  mujer: "women", mujeres: "women", women: "women", woman: "women", senora: "women", femenino: "women",
+  hombre: "men", hombres: "men", men: "men", man: "men", caballero: "men", masculino: "men",
+  cartera: "wallets", carteras: "wallets", wallet: "wallets", wallets: "wallets", monedero: "wallets", monederos: "wallets",
+  bolso: "bags", bolsos: "bags", bag: "bags", bags: "bags",
+};
+
+let pendingProductImport = null;
+
+function normalizeHeader(value) {
+  return String(value ?? "")
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "");
+}
+
+const PRODUCT_HEADER_LOOKUP = (() => {
+  const map = new Map();
+  [...PRODUCT_SHEET_COLUMNS, ...PRODUCT_SHEET_EXTRA].forEach((col) => {
+    [col.key, col.label, ...(col.aliases || [])].filter(Boolean).forEach((name) => {
+      const norm = normalizeHeader(name);
+      if (norm && !map.has(norm)) map.set(norm, col.key);
+    });
+  });
+  return map;
+})();
+
+function cellText(value) {
+  if (value === null || value === undefined) return "";
+  if (typeof value === "boolean") return value ? "Sí" : "No";
+  return String(value).trim();
+}
+
+function parsePriceCell(value) {
+  if (value === null || value === undefined || value === "") return null;
+  if (typeof value === "number") return Number.isFinite(value) ? Math.round(value * 100) / 100 : NaN;
+  let text = String(value).replace(/[€\s ]|eur/gi, "");
+  if (!text) return null;
+  const lastComma = text.lastIndexOf(",");
+  const lastDot = text.lastIndexOf(".");
+  if (lastComma >= 0 && lastDot >= 0) {
+    // 1.234,50 or 1,234.50: the last separator is the decimal one
+    text = lastComma > lastDot ? text.replaceAll(".", "").replace(",", ".") : text.replaceAll(",", "");
+  } else if (lastComma >= 0) {
+    text = /^\d{1,3}(,\d{3})+$/.test(text) && !/,\d{1,2}$/.test(text) ? text.replaceAll(",", "") : text.replace(",", ".");
+  } else if (/^\d{1,3}(\.\d{3})+$/.test(text)) {
+    text = text.replaceAll(".", "");
   }
-  return text;
+  if (!/^-?\d+(\.\d+)?$/.test(text)) return NaN;
+  return Math.round(Number(text) * 100) / 100;
 }
 
-function productsToCsv(products) {
-  const rows = products.map((p) => [
-    p.id || "",
-    p.reference || "",
-    p.name || "",
-    p.category || "",
-    p.categoryLabel || "",
-    Number(p.price) || 0,
-    p.salePrice ?? "",
-    p.isFeatured ? "true" : "false",
-    p.isActive === false ? "false" : "true",
-    p.stock || "",
-    p.color || "",
-    p.material || "",
-    p.fit || "",
-    p.badge || "",
-    p.care || "",
-    (p.sizes || []).join("|"),
-    formatSizeStock(normalizeSizeStock(p)).replaceAll(", ", "|"),
-    p.image || "",
-    p.image || "",
-    formatImagesInput(p.images || []),
-    p.description || "",
-  ]);
-  return [PRODUCT_CSV_HEADERS.join(","), ...rows.map((row) => row.map(toCsvValue).join(","))].join("\n");
+function parseYesNoCell(value, fallback) {
+  if (typeof value === "boolean") return { value };
+  if (typeof value === "number") return { value: value !== 0 };
+  const text = normalizeHeader(value);
+  if (!text) return { value: fallback };
+  if (["si", "s", "x", "1", "true", "yes", "y", "verdadero", "visible", "activo"].includes(text)) return { value: true };
+  if (["no", "n", "0", "false", "falso", "oculto", "inactivo"].includes(text)) return { value: false };
+  return { value: fallback, invalid: true };
 }
 
-function productImportTemplateCsv() {
-  return `${PRODUCT_CSV_HEADERS.join(",")}\n`;
-}
-
-function parseCsvLine(line) {
-  const out = [];
-  let current = "";
-  let inQuotes = false;
-  for (let i = 0; i < line.length; i += 1) {
-    const ch = line[i];
-    if (ch === '"' && inQuotes && line[i + 1] === '"') {
-      current += '"';
-      i += 1;
-    } else if (ch === '"') {
-      inQuotes = !inQuotes;
-    } else if (ch === "," && !inQuotes) {
-      out.push(current);
-      current = "";
+function parseSizeStockCell(value) {
+  if (typeof value === "number") {
+    // A lone "38:2" may have been turned into a time by Excel.
+    return Number.isInteger(value) && value >= 0
+      ? { sizeStock: { Única: value }, invalid: [] }
+      : { sizeStock: {}, invalid: [String(value)] };
+  }
+  const text = cellText(value);
+  const sizeStock = {};
+  const invalid = [];
+  if (!text) return { sizeStock, invalid };
+  text.split(/[|;,\n]+/).map((x) => x.trim()).filter(Boolean).forEach((token) => {
+    const match = /^(.+?)\s*[:=]\s*(-?\d+(?:[.,]\d+)?)\s*(?:uds?\.?|unidades)?$/i.exec(token)
+      || /^(.+?)\s+(\d+)\s*(?:uds?\.?|unidades)?$/i.exec(token);
+    if (match) {
+      const qty = Number(match[2].replace(",", "."));
+      if (!Number.isInteger(qty) || qty < 0) invalid.push(token);
+      else sizeStock[normalizeSizeName(match[1])] = qty;
     } else {
-      current += ch;
+      sizeStock[normalizeSizeName(token)] = 0;
+    }
+  });
+  return { sizeStock, invalid };
+}
+
+function normalizeSizeName(size) {
+  const text = String(size || "").trim();
+  if (/^(unica|única|u|tu|talla unica|talla única)$/i.test(text)) return "Única";
+  return /^[a-z]{1,4}$/i.test(text) ? text.toUpperCase() : text;
+}
+
+function parseImageList(value) {
+  return cellText(value).split(/[|\n\s]+/).map((x) => x.trim()).filter(Boolean);
+}
+
+function isValidImageSource(value) {
+  if (!value) return true;
+  if (/^\/(?!\/)\S+$/.test(value)) return true;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" || url.protocol === "http:";
+  } catch {
+    return false;
+  }
+}
+
+function slugify(value) {
+  return String(value || "")
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 48);
+}
+
+function findHeaderRow(rows) {
+  for (let r = 0; r < Math.min(rows.length, 15); r += 1) {
+    const keys = (rows[r] || []).map((cell) => PRODUCT_HEADER_LOOKUP.get(normalizeHeader(cell)) || null);
+    const known = new Set(keys.filter(Boolean));
+    if (known.size >= 2 && (known.has("name") || known.has("reference") || known.has("id"))) {
+      return { index: r, keys };
     }
   }
-  out.push(current);
-  return out;
+  return null;
 }
 
-function csvToProducts(text) {
-  const lines = text.split(/\r?\n/).filter(Boolean);
-  if (lines.length < 2) return [];
-  const headers = parseCsvLine(lines[0]);
-  return lines.slice(1).map((line, idx) => {
-    const cols = parseCsvLine(line);
-    const row = Object.fromEntries(headers.map((h, i) => [h, cols[i] ?? ""]));
-    const category = row.category || "women";
-    const labels = { women: "Mujer", men: "Hombre", wallets: "Carteras", bags: "Bolsos" };
-    return {
-      id: row.id || `imp-${Date.now()}-${idx}`,
-      reference: row.reference || "",
-      name: row.name || `Producto ${idx + 1}`,
-      category,
-      categoryLabel: row.categoryLabel || labels[category] || category,
-      price: Math.max(0, Number(row.price) || 0),
-      salePrice: row.salePrice ? Math.max(0, Number(row.salePrice) || 0) : null,
-      isFeatured: parseBooleanInput(row.isFeatured, false),
-      isActive: parseBooleanInput(row.isActive, true),
-      stock: row.stock || "Disponible",
-      color: row.color || "",
-      material: row.material || "",
-      fit: row.fit || "",
-      badge: row.badge || "",
-      care: row.care || "",
-      sizes: String(row.sizes || "").split("|").map((x) => x.trim()).filter(Boolean),
-      sizeStock: parseSizeStockInput(String(row.sizeStock || "").replaceAll("|", ",")),
-      image: row.image_url || row.image || "",
-      images: parseImagesInput(row.images || ""),
-      description: row.description || "",
+/**
+ * Turns spreadsheet rows into a checked import plan.
+ * Existing products are matched by ID or Referencia: only the columns
+ * present in the file are changed, the rest of the product is kept.
+ */
+function analyzeProductRows(rows, existingProducts, options = {}) {
+  const header = findHeaderRow(rows);
+  if (!header) {
+    return { fatal: "No encuentro la fila de títulos. La primera fila debe tener columnas como Referencia, Nombre, Categoría y Precio. Descarga la plantilla para ver el formato." };
+  }
+
+  const present = new Set(header.keys.filter(Boolean));
+  const byId = new Map(existingProducts.map((p) => [String(p.id || ""), p]));
+  const byRef = new Map(existingProducts.filter((p) => productRef(p) && p.reference).map((p) => [productRef(p).toLowerCase(), p]));
+  const seenIds = new Map();
+  const seenRefs = new Map();
+  const results = [];
+  const stamp = Date.now().toString(36);
+
+  rows.slice(header.index + 1).forEach((cells, offset) => {
+    const rowNumber = header.index + offset + 2;
+    const row = {};
+    header.keys.forEach((key, i) => {
+      if (key && !(key in row && cellText(row[key]))) row[key] = cells?.[i] ?? "";
+    });
+    if (!Object.values(row).some((value) => cellText(value))) return;
+
+    const errors = [];
+    const warnings = [];
+    const reference = cellText(row.reference);
+    const rawId = cellText(row.id);
+    const existing = (rawId && byId.get(rawId)) || (reference && byRef.get(reference.toLowerCase())) || null;
+    const base = existing ? { ...existing } : {
+      reference: "",
+      name: "",
+      category: "",
+      categoryLabel: "",
+      price: 0,
+      salePrice: null,
+      isFeatured: false,
+      isActive: options.newProductsActive ?? true,
+      color: "",
+      material: "",
+      fit: "",
+      badge: "",
+      care: "",
+      sizes: [],
+      sizeStock: {},
+      stock: "Disponible",
+      image: "",
+      images: [],
+      description: "",
     };
+    const product = { ...base };
+    const has = (key) => present.has(key) && (key !== "id");
+    const filled = (key) => has(key) && cellText(row[key]) !== "";
+
+    if (has("reference") && reference) product.reference = reference;
+    if (has("name")) product.name = cellText(row.name);
+
+    if (filled("category")) {
+      const category = PRODUCT_CATEGORY_ALIASES[normalizeHeader(row.category)];
+      if (category) {
+        product.category = category;
+        product.categoryLabel = PRODUCT_CATEGORY_LABELS[category];
+      } else {
+        errors.push(`Categoría «${cellText(row.category)}» no válida (usa Mujer, Hombre, Carteras o Bolsos)`);
+      }
+    } else if (!existing) {
+      errors.push("Falta la categoría");
+    }
+
+    if (filled("price")) {
+      const price = parsePriceCell(row.price);
+      if (Number.isNaN(price) || price === null || price < 0) errors.push(`Precio «${cellText(row.price)}» no válido`);
+      else product.price = price;
+    } else if (!existing) {
+      errors.push("Falta el precio");
+    }
+
+    if (has("salePrice")) {
+      const sale = parsePriceCell(row.salePrice);
+      if (Number.isNaN(sale) || (sale !== null && sale < 0)) errors.push(`Precio oferta «${cellText(row.salePrice)}» no válido`);
+      else product.salePrice = sale && sale > 0 ? sale : null;
+    }
+    if (product.salePrice !== null && product.salePrice !== undefined && Number(product.salePrice) > Number(product.price)) {
+      errors.push("El precio de oferta es mayor que el precio");
+    }
+
+    if (filled("sizeStock")) {
+      const { sizeStock, invalid } = parseSizeStockCell(row.sizeStock);
+      if (invalid.length) errors.push(`Tallas no válidas: ${invalid.join(", ")} (formato S:3 | M:5)`);
+      product.sizeStock = sizeStock;
+      product.sizes = Object.keys(sizeStock);
+    } else if (filled("sizes")) {
+      const sizes = cellText(row.sizes).split(/[|;,\n]+/).map(normalizeSizeName).filter(Boolean);
+      product.sizes = sizes;
+      product.sizeStock = Object.fromEntries(sizes.map((size) => [size, Number(product.sizeStock?.[size]) || 0]));
+    } else if (has("sizeStock") && !existing) {
+      product.sizes = [];
+      product.sizeStock = {};
+    }
+
+    ["color", "material", "fit", "badge", "care", "description"].forEach((key) => {
+      if (has(key)) product[key] = cellText(row[key]);
+    });
+    if (has("stock")) product.stock = cellText(row.stock) || "Disponible";
+
+    [["isActive", true], ["isFeatured", false]].forEach(([key, fallback]) => {
+      if (!has(key)) return;
+      const parsed = parseYesNoCell(row[key], existing ? Boolean(existing[key] ?? fallback) : fallback);
+      if (parsed.invalid) warnings.push(`«${cellText(row[key])}» en ${key === "isActive" ? "Visible en tienda" : "Destacado"} no se entiende; se deja ${parsed.value ? "Sí" : "No"}`);
+      product[key] = parsed.value;
+    });
+
+    const imageCell = cellText(row.imageUrl) || cellText(row.image);
+    if (has("image") || has("imageUrl")) {
+      const [first = "", ...rest] = parseImageList(imageCell);
+      if (!isValidImageSource(first)) errors.push("La imagen principal no es un enlace válido (debe empezar por https://)");
+      else product.image = first;
+      if (rest.length && !has("images")) product.images = rest;
+    }
+    if (has("images")) {
+      const images = parseImageList(row.images);
+      const bad = images.filter((url) => !isValidImageSource(url));
+      if (bad.length) errors.push(`${bad.length === 1 ? "Un enlace" : `${bad.length} enlaces`} de Más imágenes no ${bad.length === 1 ? "es válido" : "son válidos"}`);
+      product.images = images.filter(isValidImageSource);
+    }
+
+    if (!product.name) errors.push("Falta el nombre");
+
+    // ID: keep the existing one, accept the file's one, or build a new one.
+    let id = existing?.id || rawId;
+    if (!id) {
+      const slug = slugify(product.reference || product.name);
+      id = `${product.category || "prod"}-${slug || "producto"}`;
+      if (byId.has(id) || seenIds.has(id)) id = `${id}-${stamp}${offset}`;
+    }
+    product.id = id;
+
+    if (seenIds.has(id)) errors.push(`Repite el producto de la fila ${seenIds.get(id)}`);
+    else seenIds.set(id, rowNumber);
+    if (product.reference) {
+      const refKey = product.reference.toLowerCase();
+      if (seenRefs.has(refKey)) errors.push(`Referencia repetida (también en la fila ${seenRefs.get(refKey)})`);
+      else seenRefs.set(refKey, rowNumber);
+    } else if (!existing) {
+      warnings.push("Sin referencia: para actualizarlo después desde Excel usa su ID");
+    }
+    if (!errors.length) {
+      if (!product.image && options.photoWarnings !== false) warnings.push("Sin foto: se verá una foto de muestra de la categoría");
+      if (!product.sizes?.length) warnings.push("Sin tallas");
+    }
+
+    const changed = !existing || productSignature(existing) !== productSignature(product);
+    results.push({ rowNumber, product, existing, changed, errors, warnings: errors.length ? [] : warnings });
   });
+
+  if (!results.length) {
+    return { fatal: "El archivo tiene la fila de títulos pero ningún producto debajo." };
+  }
+
+  const missingColumns = !present.has("name") && !present.has("reference") ? [] : ["name", "category", "price"].filter((key) => !present.has(key));
+  return { results, present, missingColumns };
+}
+
+function productSignature(p) {
+  const keys = [...PRODUCT_SHEET_COLUMNS.map((c) => c.key), "sizes", "categoryLabel"].sort();
+  return JSON.stringify(keys.map((key) => {
+    let value = p?.[key];
+    if (key === "sizeStock") value = normalizeSizeStock(p);
+    if (key === "isActive") value = value !== false;
+    if (key === "isFeatured") value = Boolean(value);
+    if (key === "price" || key === "salePrice") value = value === null || value === undefined || value === "" ? null : Number(value);
+    return value === undefined || value === "" ? null : value;
+  }));
+}
+
+function plural(count, one, many) {
+  return `${count} ${count === 1 ? one : many}`;
+}
+
+function buildImportedCatalog(plan, existingProducts, mode, showNew = null) {
+  const valid = plan.results.filter((r) => !r.errors.length).map((r) => (
+    !r.existing && showNew !== null ? { ...r, product: { ...r.product, isActive: showNew } } : r
+  ));
+  if (mode === "replace") return valid.map((r) => r.product);
+  const updates = new Map(valid.filter((r) => r.existing).map((r) => [String(r.existing.id), r.product]));
+  const merged = existingProducts.map((p) => updates.get(String(p.id)) || p);
+  return [...merged, ...valid.filter((r) => !r.existing).map((r) => r.product)];
+}
+
+function productToSheetRow(p) {
+  const sizeStock = normalizeSizeStock(p);
+  return PRODUCT_SHEET_COLUMNS.map(({ key }) => {
+    switch (key) {
+      case "reference": return p.reference || p.sku || "";
+      case "category": return PRODUCT_CATEGORY_LABELS[p.category] || p.categoryLabel || p.category || "";
+      case "price": return Number(p.price) || 0;
+      case "salePrice": return p.salePrice === null || p.salePrice === undefined || p.salePrice === "" ? "" : Number(p.salePrice) || "";
+      case "sizeStock": return Object.entries(sizeStock).map(([size, qty]) => `${size}:${qty}`).join(" | ");
+      case "isActive": return p.isActive === false ? "No" : "Sí";
+      case "isFeatured": return p.isFeatured ? "Sí" : "No";
+      case "images": return (Array.isArray(p.images) ? p.images : []).join(" | ");
+      default: return p[key] ?? "";
+    }
+  });
+}
+
+function productSheet(rows) {
+  return {
+    name: PRODUCT_SHEET_NAME,
+    rows: [PRODUCT_SHEET_COLUMNS.map((c) => c.label), ...rows],
+    widths: PRODUCT_SHEET_COLUMNS.map((c) => c.width),
+    numberColumns: PRODUCT_SHEET_COLUMNS.map((c, i) => (c.key === "price" || c.key === "salePrice" ? i : -1)).filter((i) => i >= 0),
+    freezeHeader: true,
+    autoFilter: true,
+  };
+}
+
+function instructionsSheet() {
+  return {
+    name: "Instrucciones",
+    rows: [
+      ["Columna", "Qué poner", "Ejemplo"],
+      ...PRODUCT_SHEET_COLUMNS.map((c) => [c.label, c.help, c.example]),
+      [],
+      ["Cómo importar", "Rellena la hoja Productos (una prenda por fila) y súbela en Administración → Productos → Importar Excel. Antes de guardar verás una vista previa con los errores de cada fila.", ""],
+      ["Actualizar", "Si una fila tiene la Referencia o el ID de un producto que ya existe, se actualiza ese producto. Las columnas que borres del Excel no se tocan.", ""],
+      ["Precios en bloque", "Para cambiar solo precios basta un Excel con las columnas Referencia y Precio.", ""],
+    ],
+    widths: [20, 90, 26],
+    freezeHeader: true,
+    wrap: true,
+  };
+}
+
+function downloadBlob(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function renderImportPreview(plan, meta, existingProducts) {
+  const shell = document.querySelector("#product-form-shell");
+  if (!shell) return;
+  pendingProductImport = { plan, meta };
+  const results = plan.results;
+  const withErrors = results.filter((r) => r.errors.length);
+  const valid = results.filter((r) => !r.errors.length);
+  const created = valid.filter((r) => !r.existing).length;
+  const updated = valid.filter((r) => r.existing && r.changed).length;
+  const unchanged = valid.filter((r) => r.existing && !r.changed).length;
+  const withWarnings = valid.filter((r) => r.warnings.length).length;
+  const inFile = new Set(valid.filter((r) => r.existing).map((r) => String(r.existing.id)));
+  const untouched = existingProducts.filter((p) => !inFile.has(String(p.id))).length;
+  const rank = (r) => (r.errors.length ? 0 : !r.changed ? 3 : r.warnings.length ? 1 : 2);
+  const shown = [...results].sort((a, b) => rank(a) - rank(b) || a.rowNumber - b.rowNumber).slice(0, 300);
+  const supplierNote = meta.supplier
+    ? `<p class="import-note">Archivo de ${escapeHtml(meta.supplier.supplier)}: ${plural(meta.supplier.lines, "línea", "líneas")} agrupadas en ${plural(results.length, "prenda", "prendas")} (una por modelo y color, con las unidades pedidas de cada talla)${meta.supplier.skipped ? `. Se han dejado fuera ${plural(meta.supplier.skipped, "línea de material de tienda", "líneas de material de tienda")} (perchas, bolsas…)` : ""}. El archivo no trae fotos: añádelas después desde Editar.</p>`
+    : "";
+  const columnsNote = plan.missingColumns.length
+    ? `<p class="import-note">El archivo no tiene las columnas ${plan.missingColumns.map((k) => PRODUCT_SHEET_COLUMNS.find((c) => c.key === k)?.label).join(", ")}: solo podrá actualizar productos que ya existen.</p>`
+    : "";
+
+  shell.innerHTML = `
+    <section class="import-preview" aria-labelledby="import-title">
+      <div class="import-head">
+        <div>
+          <p class="eyebrow">Importar productos</p>
+          <h3 id="import-title">Revisa antes de guardar</h3>
+          <p class="muted">${escapeHtml(meta.fileName)}${meta.sheetName ? ` · hoja «${escapeHtml(meta.sheetName)}»` : ""} · ${plural(results.length, "fila", "filas")}${unchanged ? ` · ${plural(unchanged, "producto sin cambios", "productos sin cambios")}` : ""}</p>
+        </div>
+        <button type="button" class="btn btn-soft" data-import-cancel>Cancelar</button>
+      </div>
+      <div class="kpi-grid import-stats">
+        <div class="card"><p class="kpi-label">Nuevos</p><p class="kpi-value">${created}</p></div>
+        <div class="card"><p class="kpi-label">Se actualizan</p><p class="kpi-value">${updated}</p></div>
+        <div class="card"><p class="kpi-label">Con avisos</p><p class="kpi-value">${withWarnings}</p></div>
+        <div class="card${withErrors.length ? " is-error" : ""}"><p class="kpi-label">Con errores</p><p class="kpi-value">${withErrors.length}</p></div>
+      </div>
+      ${supplierNote}
+      ${columnsNote}
+      ${withErrors.length ? `<p class="import-note is-error">Las ${withErrors.length === 1 ? "fila con errores no se importará" : `${withErrors.length} filas con errores no se importarán`}. Corrígelas en el Excel y vuelve a subirlo, o importa ahora el resto.</p>` : ""}
+      <div class="table-wrap import-table">
+        <table>
+          <thead><tr><th>Fila</th><th>Referencia</th><th>Nombre</th><th>Categoría</th><th>Precio</th><th>Tallas</th><th>Estado</th></tr></thead>
+          <tbody>
+            ${shown.map((r) => {
+              const p = r.product;
+              const status = r.errors.length ? `<span class="pill import-error">Error</span>` : !r.existing ? `<span class="pill st-pagado">Nuevo</span>` : r.changed ? `<span class="pill st-enviado">Actualiza</span>` : `<span class="pill status-chip">Sin cambios</span>`;
+              const notes = [...r.errors.map((e) => `<li class="is-error">${escapeHtml(e)}</li>`), ...r.warnings.map((w) => `<li>${escapeHtml(w)}</li>`)].join("");
+              const price = Number(p.price) > 0 || (r.existing && !r.errors.length) ? `${Number(p.price || 0).toFixed(2).replace(".", ",")} €` : "—";
+              const sale = p.salePrice ? ` <span class="muted-inline">→ ${Number(p.salePrice).toFixed(2).replace(".", ",")} €</span>` : "";
+              return `<tr class="${r.errors.length ? "row-error" : ""}">
+                <td>${r.rowNumber}</td>
+                <td>${escapeHtml(p.reference || "—")}</td>
+                <td>${escapeHtml(p.name || "—")}${p.color ? ` <span class="muted-inline">· ${escapeHtml(p.color)}</span>` : ""}${notes ? `<ul class="import-messages">${notes}</ul>` : ""}</td>
+                <td>${escapeHtml(PRODUCT_CATEGORY_LABELS[p.category] || p.category || "—")}</td>
+                <td>${price}${sale}</td>
+                <td>${escapeHtml(Object.entries(p.sizeStock || {}).map(([s, q]) => `${s}:${q}`).join(" ") || "—")}</td>
+                <td>${status}</td>
+              </tr>`;
+            }).join("")}
+          </tbody>
+        </table>
+      </div>
+      ${results.length > shown.length ? `<p class="muted">Mostrando ${shown.length} de ${results.length} filas.</p>` : ""}
+      <fieldset class="import-mode">
+        <legend>Cómo importar</legend>
+        <label><input type="radio" name="import-mode" value="merge" checked> <span><strong>Añadir y actualizar</strong> ${untouched ? `${untouched === 1 ? "El producto que no está" : `Los ${untouched} productos que no están`} en el archivo se ${untouched === 1 ? "queda" : "quedan"} como ${untouched === 1 ? "está" : "están"}.` : "Todos los productos de la tienda están en el archivo."}</span></label>
+        <label><input type="radio" name="import-mode" value="replace"> <span><strong>Reemplazar todo el catálogo</strong> Se borran los productos que no estén en el archivo.</span></label>
+      </fieldset>
+      ${meta.supplier && created ? `<label class="import-check"><input type="checkbox" id="import-show-new"> <span>Mostrar ya en la tienda las ${plural(created, "prenda nueva", "prendas nuevas")}. Si lo dejas sin marcar, se guardan ocultas hasta que les pongas foto.</span></label>` : ""}
+      <div class="import-actions">
+        <button type="button" class="btn btn-soft" data-import-cancel>Cancelar</button>
+        <button type="button" class="btn" id="btn-confirm-import" ${created + updated ? "" : "disabled"}>${created + updated ? `Guardar ${plural(created + updated, "cambio", "cambios")}` : "No hay cambios"}</button>
+      </div>
+    </section>
+  `;
+  shell.scrollIntoView({ behavior: "smooth", block: "start" });
+
+  shell.querySelectorAll("[data-import-cancel]").forEach((btn) => btn.addEventListener("click", () => {
+    pendingProductImport = null;
+    shell.innerHTML = "";
+  }));
+
+  shell.querySelector("#btn-confirm-import")?.addEventListener("click", async (event) => {
+    const button = event.currentTarget;
+    const mode = shell.querySelector('input[name="import-mode"]:checked')?.value || "merge";
+    const current = await getProducts();
+    const showToggle = shell.querySelector("#import-show-new");
+    const next = buildImportedCatalog(plan, current, mode, showToggle ? showToggle.checked : null);
+    if (mode === "replace") {
+      const removed = current.filter((p) => !next.some((n) => String(n.id) === String(p.id))).length;
+      const ok = window.confirm(`Se reemplazará el catálogo completo por ${next.length} productos del archivo${removed ? ` y se eliminarán ${removed} productos que no aparecen en él` : ""}. ¿Continuar?`);
+      if (!ok) return;
+    }
+    button.disabled = true;
+    button.textContent = "Importando…";
+    try {
+      await saveProducts(next);
+    } catch {
+      button.disabled = false;
+      button.textContent = `Guardar ${plural(created + updated, "cambio", "cambios")}`;
+      return;
+    }
+    addAuditLog("PRODUCTS_IMPORTED", `Importación desde ${meta.fileName}: ${plural(created, "nuevo", "nuevos")}, ${plural(updated, "actualizado", "actualizados")}${withErrors.length ? `, ${withErrors.length} filas omitidas` : ""}${mode === "replace" ? " (catálogo reemplazado)" : ""}.`);
+    pendingProductImport = null;
+    selectedProducts.clear();
+    showToast(`Importación hecha: ${plural(created, "nuevo", "nuevos")}, ${plural(updated, "actualizado", "actualizados")}`);
+    renderProductos();
+  });
+}
+
+/* ---------- Pedido de proveedor (Bestseller: Pieces, Only & Sons, Vila, Object…) ---------- */
+// One line per style + colour + size. Lines are grouped into one product per
+// style + colour, with the ordered units per size.
+
+const SUPPLIER_SUBCATEGORY_NAMES = {
+  arriba: "Top",
+  tanktop: "Top de tirantes",
+  tops: "Top",
+  cortos: "Shorts",
+  troncos: "Bañador",
+  pelaje: "Abrigo",
+  pantalones: "Pantalón",
+  pantalonesamedida: "Pantalón de vestir",
+  pulveres: "Jersey",
+  cinturones: "Cinturón",
+  chalecosdevestir: "Chaleco",
+  chalecosdeabrigo: "Chaleco acolchado",
+  parkas: "Parka",
+  bombers: "Bomber",
+};
+const SUPPLIER_STYLE_PREFIXES = /^(OBJ|ONS|PC|VI)(?=[A-Z]{3,})/;
+const SUPPLIER_SIZE_ORDER = ["XXS", "XS", "S", "M", "L", "XL", "XXL", "3XL", "4XL"];
+
+function titleCase(text) {
+  return String(text || "")
+    .toLowerCase()
+    .replace(/(^|[\s\-/(])([a-záéíóúñü])/g, (m, sep, ch) => sep + ch.toUpperCase());
+}
+
+function supplierModelName(styleName) {
+  const first = String(styleName || "").trim().split(/\s+/)[0] || "";
+  const model = first.replace(SUPPLIER_STYLE_PREFIXES, "");
+  return model.length >= 3 && /^[A-Z]+$/.test(model) ? titleCase(model) : "";
+}
+
+function supplierComposition(text) {
+  // "Algodón 79, Algodón - Reciclado 20, Elastano 1" -> "79% algodón, 20% algodón reciclado, 1% elastano"
+  const parts = String(text || "").split(/\s*,\s*/).map((part) => {
+    const match = /^(.+?)\s+(\d+(?:[.,]\d+)?)$/.exec(part.trim());
+    if (!match) return part.trim();
+    return `${match[2]}% ${match[1].replace(/\s*-\s*/g, " ").toLowerCase()}`;
+  }).filter(Boolean);
+  return parts.join(", ");
+}
+
+function compareSizes(a, b) {
+  const ia = SUPPLIER_SIZE_ORDER.indexOf(a);
+  const ib = SUPPLIER_SIZE_ORDER.indexOf(b);
+  if (ia >= 0 && ib >= 0) return ia - ib;
+  const na = parseFloat(a);
+  const nb = parseFloat(b);
+  if (Number.isFinite(na) && Number.isFinite(nb)) return na - nb || String(a).localeCompare(String(b));
+  if (ia >= 0) return -1;
+  if (ib >= 0) return 1;
+  return String(a).localeCompare(String(b), "es");
+}
+
+/**
+ * Converts a supplier order sheet into rows in the store's own columns.
+ * Returns null when the sheet is not a supplier order.
+ */
+function convertSupplierOrderRows(rows) {
+  const headerIndex = rows.slice(0, 10).findIndex((row) => {
+    const names = new Set((row || []).map(normalizeHeader));
+    return names.has("stylenumber") && names.has("size") && names.has("rrp") && names.has("quantity");
+  });
+  if (headerIndex < 0) return null;
+
+  const col = {};
+  rows[headerIndex].forEach((name, i) => {
+    const key = normalizeHeader(name);
+    if (key && !(key in col)) col[key] = i;
+  });
+  const get = (row, key) => cellText(row?.[col[key]]);
+
+  const groups = new Map();
+  let skipped = 0;
+  let lines = 0;
+  rows.slice(headerIndex + 1).forEach((row) => {
+    const style = get(row, "stylenumber");
+    if (!style) return;
+    lines += 1;
+    const category = get(row, "category");
+    const gender = normalizeHeader(get(row, "gender"));
+    if (normalizeHeader(category) === "marketing" || !["mujer", "hombre"].includes(gender)) {
+      skipped += 1;
+      return;
+    }
+    const colour = get(row, "colournumber") || get(row, "stylecolour");
+    const key = `${style}-${colour}`;
+    if (!groups.has(key)) {
+      const sub = get(row, "subcategory") || category;
+      const subName = SUPPLIER_SUBCATEGORY_NAMES[normalizeHeader(sub)] || sub;
+      const model = supplierModelName(get(row, "stylename"));
+      const brand = get(row, "brand");
+      const colourText = get(row, "stylecolour");
+      const colourName = get(row, "colourname");
+      const care = [get(row, "washandcare"), get(row, "carelabel")]
+        .filter(Boolean).join(";").split(";").map((x) => x.trim()).filter(Boolean);
+      const extra = get(row, "fashionforward");
+      groups.set(key, {
+        reference: key,
+        name: model ? `${subName} ${model}` : titleCase(get(row, "stylename")),
+        category: gender === "hombre" ? "Hombre" : "Mujer",
+        price: row?.[col.rrp],
+        color: colourText,
+        material: supplierComposition(get(row, "composition")),
+        fit: get(row, "fit"),
+        badge: brand,
+        care: [...new Set(care)].join(". "),
+        description: `${subName} de ${brand}. Color ${colourText.toLowerCase()}${colourName ? ` (${titleCase(colourName)})` : ""}.${extra ? ` ${extra}` : ""}`,
+        sizes: new Map(),
+      });
+    }
+    const length = get(row, "length").replace(/\D/g, "");
+    const rawSize = get(row, "size");
+    const size = length ? `${rawSize}/${length}` : rawSize;
+    if (!size) return;
+    const qty = Math.max(0, Math.round(Number(row?.[col.quantity]) || 0));
+    const sizes = groups.get(key).sizes;
+    sizes.set(size, (sizes.get(size) || 0) + qty);
+  });
+
+  const header = ["Referencia", "Nombre", "Categoría", "Precio", "Tallas y unidades", "Color", "Material", "Corte", "Etiqueta", "Cuidados", "Descripción"];
+  const out = [...groups.values()].map((p) => [
+    p.reference,
+    p.name,
+    p.category,
+    p.price,
+    [...p.sizes.entries()].sort((a, b) => compareSizes(a[0], b[0])).map(([s, q]) => `${s}:${q}`).join(" | "),
+    p.color,
+    p.material,
+    p.fit,
+    p.badge,
+    p.care,
+    p.description,
+  ]);
+  return { rows: [header, ...out], lines, skipped, supplier: "pedido de proveedor" };
+}
+
+async function handleProductImportFile(file) {
+  if (!file) return;
+  if (!window.DCOSTA_SHEET) {
+    showToast("No se pudo cargar el lector de Excel. Recarga la página.");
+    return;
+  }
+  try {
+    const sheet = await window.DCOSTA_SHEET.readSpreadsheetFile(file, [PRODUCT_SHEET_NAME, "Products", "Catalogo", "Catálogo"]);
+    const existing = await getProducts();
+    const supplier = convertSupplierOrderRows(sheet.rows);
+    const plan = analyzeProductRows(supplier ? supplier.rows : sheet.rows, existing, supplier ? { newProductsActive: false, photoWarnings: false } : {});
+    if (plan.fatal) {
+      showToast(plan.fatal);
+      return;
+    }
+    renderImportPreview(plan, { fileName: file.name, sheetName: sheet.sheetName, supplier }, existing);
+  } catch (error) {
+    console.warn("[DCOSTA_ADMIN] Import failed:", error);
+    showToast(error?.message || "No se pudo leer el archivo.");
+  }
 }
 
 async function renderProductos() {
@@ -1002,10 +1588,10 @@ async function renderProductos() {
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;">
         <h2>Gestión de productos <span class="muted-inline">(${filtered.length}/${products.length})</span></h2>
         <div class="table-actions">
-          <button id="btn-export-products" class="btn btn-soft">Exportar CSV</button>
-          <button id="btn-template-products" class="btn btn-soft">Plantilla CSV</button>
-          <label class="btn btn-soft" for="import-products">Importar CSV</label>
-          <input id="import-products" class="file-input" type="file" accept=".csv,text/csv">
+          <button id="btn-export-products" class="btn btn-soft">Exportar Excel</button>
+          <button id="btn-template-products" class="btn btn-soft">Plantilla Excel</button>
+          <label class="btn btn-soft" for="import-products">Importar Excel</label>
+          <input id="import-products" class="file-input" type="file" accept=".xlsx,.csv,.txt,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv">
           <button id="btn-new-product" class="btn">Nuevo producto</button>
         </div>
       </div>
@@ -1176,43 +1762,20 @@ async function renderProductos() {
     renderProductos();
   });
   document.querySelector("#btn-export-products")?.addEventListener("click", () => {
-    const csv = productsToCsv(products);
-    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "productos-admin.csv";
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
-    showToast("CSV exportado");
+    if (!window.DCOSTA_SHEET) return showToast("No se pudo cargar el generador de Excel. Recarga la página.");
+    const day = new Date().toISOString().slice(0, 10);
+    downloadBlob(window.DCOSTA_SHEET.writeXlsx([productSheet(products.map(productToSheetRow)), instructionsSheet()]), `decosta-gs-productos-${day}.xlsx`);
+    showToast(`Excel exportado (${products.length} productos)`);
   });
   document.querySelector("#btn-template-products")?.addEventListener("click", () => {
-    const blob = new Blob([productImportTemplateCsv()], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "dcosta-productos-plantilla.csv";
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
-    showToast("Plantilla CSV preparada");
+    if (!window.DCOSTA_SHEET) return showToast("No se pudo cargar el generador de Excel. Recarga la página.");
+    downloadBlob(window.DCOSTA_SHEET.writeXlsx([productSheet([]), instructionsSheet()]), "decosta-gs-plantilla-productos.xlsx");
+    showToast("Plantilla Excel descargada");
   });
   document.querySelector("#import-products")?.addEventListener("change", async (event) => {
     const file = event.target.files?.[0];
-    if (!file) return;
-    const text = await file.text();
-    const imported = csvToProducts(text);
-    if (!imported.length) {
-      showToast("CSV sin datos validos");
-      return;
-    }
-    await saveProducts(imported);
-    selectedProducts.clear();
-    showToast("CSV importado");
-    renderProductos();
+    event.target.value = "";
+    await handleProductImportFile(file);
   });
 
   view.querySelectorAll("[data-edit]").forEach((btn) => {
