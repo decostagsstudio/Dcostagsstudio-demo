@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DeCosta GS</title>
+<meta name="description" content="Moda seleccionada en Garrucha. Catalogo online, solicitudes de pedido y atencion en tienda de DeCosta GS.">
+<meta property="og:title" content="DeCosta GS">
+<meta property="og:description" content="Catalogo online y atencion en tienda en Garrucha.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://dcostagsstudio-demo.vercel.app/">
+<meta property="og:image" content="https://dcostagsstudio-demo.vercel.app/assets/photos/hero-women.jpg">
+<link rel="canonical" href="https://dcostagsstudio-demo.vercel.app/coleccion.html">
+<link rel="icon" href="assets/brand/favicon.png" type="image/png">
+<link rel="apple-touch-icon" href="assets/brand/favicon.png">
+<link rel="stylesheet" href="styles/main.css">
+<link rel="stylesheet" href="styles/tienda.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "ClothingStore",
+  "name": "DeCosta GS",
+  "url": "https://dcostagsstudio-demo.vercel.app/",
+  "image": "https://dcostagsstudio-demo.vercel.app/assets/photos/hero-women.jpg",
+  "telephone": "+34623468679",
+  "email": "decostags04630@gmail.com",
+  "address": {
+    "@type": "PostalAddress",
+    "streetAddress": "Calle Mayor, 43",
+    "postalCode": "04630",
+    "addressLocality": "Garrucha",
+    "addressRegion": "Almeria",
+    "addressCountry": "ES"
+  }
+}
+</script>
+<script defer src="data/catalog.js"></script>
+<script defer src="scripts/runtime-config.js"></script>
+<script defer src="scripts/store-api.js"></script>
+<script defer src="scripts/tienda-shared.js"></script>
+<script defer src="scripts/coleccion.js"></script>
+<script defer src="scripts/main.js"></script>
+</head>
+
+<body class="collection-page">
+
+<header class="navbar">
+<div class="navbar-left">
+<button class="menu-toggle" id="menu-button" type="button" aria-label="Abrir menú" aria-expanded="false" aria-controls="side-menu">
+<span class="menu-lines" aria-hidden="true"></span>
+</button>
+<a class="brand" href="index.html" aria-label="DeCosta GS, inicio">
+<span class="brand-logo brand-lockup" aria-hidden="true">
+<span class="lockup-word">
+<img class="logo-on-light" src="assets/brand/logo-wordmark.png" alt="" data-no-fallback>
+<img class="logo-on-dark" src="assets/brand/logo-wordmark-white.png" alt="" data-no-fallback>
+</span>
+<span class="lockup-gs">
+<img class="logo-on-light" src="assets/brand/logo-gs.png" alt="" data-no-fallback>
+<img class="logo-on-dark" src="assets/brand/logo-gs-white.png" alt="" data-no-fallback>
+</span>
+</span>
+</a>
+</div>
+
+<nav class="navbar-links" aria-label="Colecciones">
+<a href="coleccion.html?cat=women">Mujer</a>
+<a href="coleccion.html?cat=men">Hombre</a>
+</nav>
+
+<div class="header-actions">
+<button class="search" id="search-button" type="button" aria-label="Buscar artículos" aria-expanded="false">
+<span class="search-label">Buscar</span>
+</button>
+<a class="account" href="cliente/index.html" aria-label="Área cliente">
+<span class="account-label">Cuenta</span>
+</a>
+<button class="favorites" id="favorites-button" type="button" aria-label="Ver favoritos" aria-expanded="false">
+<span class="favorites-label">Favoritos</span>
+<span id="favorites-count">0</span>
+</button>
+<button class="cart" id="cart-button" type="button" aria-label="Ver bolsa" aria-expanded="false">
+<span class="cart-label">Bolsa</span>
+<span class="cart-count-wrap">(<span id="cart-count">0</span>)</span>
+</button>
+</div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+</header>
+
+<aside id="side-menu" class="side-menu" aria-hidden="true">
+<div class="side-menu-panel">
+<button class="side-menu-close" id="close-menu" type="button" aria-label="Cerrar menú">Cerrar</button>
+<nav class="side-menu-main" aria-label="Menú principal">
+<a href="coleccion.html?cat=women" data-menu-link>Mujer</a>
+<a href="coleccion.html?cat=men" data-menu-link>Hombre</a>
+</nav>
+<nav class="side-menu-sub" aria-label="Marcas">
+<a href="coleccion.html?cat=women&amp;brand=Pieces" data-menu-link>Pieces</a>
+<a href="coleccion.html?cat=women&amp;brand=VILA" data-menu-link>VILA</a>
+<a href="coleccion.html?cat=women&amp;brand=Object%20Collectors%20Item" data-menu-link>Object</a>
+<a href="coleccion.html?cat=men&amp;brand=ONLY%20%26%20SONS" data-menu-link>ONLY &amp; SONS</a>
+</nav>
+<img class="footer-emblem" src="assets/brand/logo-emblem.png" alt="" aria-hidden="true" data-no-fallback>
+<nav class="side-menu-help" aria-label="Ayuda">
+<a href="cliente/index.html">Mi cuenta</a>
+<a href="#tienda" data-menu-link>Tienda Garrucha</a>
+<a href="legal.html">Envíos, cambios y legal</a>
+</nav>
+</div>
+</aside>
+
+<section id="search-panel" class="search-panel" aria-hidden="true">
+<div class="search-box">
+<button class="close-search" id="close-search" type="button" aria-label="Cerrar búsqueda">Cerrar</button>
+<h2 class="visually-hidden">Buscar</h2>
+<input id="search-input" class="search-input" type="search" placeholder="Buscar artículos, colores o tejidos" autocomplete="off">
+<div class="search-controls">
+<label class="search-control">
+<span>Categoría</span>
+<select id="search-category">
+<option value="all">Todas</option>
+<option value="men">Hombre</option>
+<option value="women">Mujer</option>
+<option value="wallets">Carteras</option>
+<option value="bags">Bolsos</option>
+</select>
+</label>
+<label class="search-control">
+<span>Talla</span>
+<select id="search-size">
+<option value="all">Todas</option>
+<option value="XS">XS</option>
+<option value="S">S</option>
+<option value="M">M</option>
+<option value="L">L</option>
+<option value="XL">XL</option>
+<option value="One size">Única</option>
+</select>
+</label>
+<label class="search-control">
+<span>Color</span>
+<select id="search-color">
+<option value="all">Todos</option>
+<option value="negro">Negro</option>
+<option value="blanco">Blanco</option>
+<option value="beige">Beige</option>
+<option value="azul">Azul</option>
+<option value="marrón">Marrón</option>
+</select>
+</label>
+<label class="search-control">
+<span>Orden</span>
+<select id="search-sort">
+<option value="relevance">Relevancia</option>
+<option value="price-asc">Precio: menor a mayor</option>
+<option value="price-desc">Precio: mayor a menor</option>
+</select>
+</label>
+</div>
+<div class="search-suggestions" aria-label="Sugerencias de búsqueda">
+<span>Tendencias</span>
+<button class="search-suggestion" type="button" data-query="blazer">Blazer</button>
+<button class="search-suggestion" type="button" data-query="camisa">Camisa</button>
+<button class="search-suggestion" type="button" data-query="bolso">Bolso</button>
+<button class="search-suggestion" type="button" data-query="cartera">Cartera</button>
+<button class="search-suggestion" type="button" data-query="abrigo">Abrigo</button>
+</div>
+<div id="search-results" class="search-results">
+<p class="empty-search">Escribe para buscar en la colección.</p>
+</div>
+</div>
+</section>
+
+<section id="favorites-panel" class="favorites-panel drawer" aria-hidden="true">
+<div class="favorites-box drawer-panel">
+<div class="drawer-head">
+<h2>Favoritos</h2>
+<button class="close-favorites" id="close-favorites" type="button" aria-label="Cerrar favoritos">Cerrar</button>
+</div>
+<div id="favorite-items" class="favorite-items">
+<p class="empty-favorites">No tienes favoritos todavía.</p>
+</div>
+</div>
+</section>
+
+<main id="collection-main">
+<div id="collection"></div>
+
+<section class="service-notes" aria-label="Servicios">
+<article>
+<h2>Recogida en tienda</h2>
+<p>Calle Mayor, 43 · Garrucha</p>
+</article>
+<article>
+<h2>Pedido asistido</h2>
+<p>Confirmamos talla y disponibilidad antes del pago.</p>
+</article>
+<article>
+<h2>Cambios</h2>
+<p>Gestionados directamente con la tienda.</p>
+</article>
+</section>
+</main>
+
+<section id="checkout" class="checkout drawer" aria-hidden="true">
+<div class="checkout-panel drawer-panel">
+<div class="drawer-head">
+<h2>Bolsa</h2>
+<button class="close-checkout" id="close-checkout" type="button" aria-label="Cerrar bolsa">Cerrar</button>
+</div>
+<p class="checkout-note">El pago online aún no está activo. Envía tu solicitud y la tienda confirmará disponibilidad, talla y recogida o envío.</p>
+
+<div class="checkout-layout">
+<aside class="order-summary" aria-live="polite">
+<div id="cart-items" class="cart-items">
+<p class="empty-cart">Tu bolsa está vacía.</p>
+</div>
+<div class="total-row">
+<span>Total</span>
+<strong id="cart-total">0,00 €</strong>
+</div>
+</aside>
+
+<form id="checkout-form" novalidate>
+<h3>Datos de contacto</h3>
+<input name="customer" type="text" placeholder="Nombre completo" required>
+<input name="phone" type="tel" placeholder="Teléfono" pattern="[0-9 +]{9,18}" title="Introduce un número de teléfono válido" required>
+<input name="email" type="email" placeholder="Correo electrónico" required>
+
+<select name="paymentPreference">
+<option value="">Método de pago preferido</option>
+<option>Tarjeta</option>
+<option>PayPal</option>
+<option>Bizum</option>
+</select>
+<textarea name="notes" placeholder="Notas sobre tallas, colores o recogida"></textarea>
+<label class="legal-consent">
+<input name="legalAccepted" type="checkbox" required>
+<span>Acepto el uso de mis datos para gestionar esta solicitud y he leído el <a href="legal.html" target="_blank" rel="noopener">aviso legal y la política de privacidad</a>.</span>
+</label>
+
+<button type="submit">Enviar solicitud</button>
+<p id="form-message" class="form-message" role="status"></p>
+</form>
+</div>
+</div>
+</section>
+
+<footer class="site-footer">
+<div class="footer-columns">
+<section id="tienda" class="contact">
+<h2>Tienda</h2>
+<p>Calle Mayor, 43</p>
+<p>04630 Garrucha, Almería</p>
+<p>Lunes a sábado · 10:00–13:30 / 17:00–20:30</p>
+<p>Domingo cerrado</p>
+</section>
+<section>
+<h2>Contacto</h2>
+<p><a href="tel:+34623468679">+34 623 46 86 79</a></p>
+<p><a href="mailto:decostags04630@gmail.com">decostags04630@gmail.com</a></p>
+</section>
+<section>
+<h2>Ayuda</h2>
+<p><a href="cliente/index.html">Mi cuenta y pedidos</a></p>
+<p><a href="legal.html">Envíos y recogida</a></p>
+<p><a href="legal.html">Cambios y devoluciones</a></p>
+</section>
+<section>
+<h2>Legal</h2>
+<p><a href="legal.html">Aviso legal</a></p>
+<p><a href="legal.html">Privacidad y cookies</a></p>
+<p><a class="admin-access" id="admin-access-link" href="admin/index.html">Administración</a></p>
+</section>
+</div>
+<p class="footer-privacy">Los datos enviados a través de esta web se usan únicamente para gestionar solicitudes y consultas de DeCosta GS, conforme al RGPD y la LOPDGDD. Puedes ejercer tus derechos escribiendo a <a href="mailto:decostags04630@gmail.com">decostags04630@gmail.com</a>.</p>
+<span class="footer-wordmark brand-lockup" aria-hidden="true"><img class="lockup-word" src="assets/brand/logo-wordmark.png" alt="" data-no-fallback><img class="lockup-gs" src="assets/brand/logo-gs-bold.png" alt="" data-no-fallback></span>
+</footer>
+
+</body>
+</html>

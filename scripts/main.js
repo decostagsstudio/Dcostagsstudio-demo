@@ -147,6 +147,9 @@ function createProductCard(product) {
 }
 
 function renderProducts() {
+  // Home and collection pages have no product lists of their own: they render through this hook.
+  window.dcostaRenderPage?.(visibleProducts());
+  if (!mensContainer || !womensContainer || !walletContainer || !bagContainer) return;
   mensContainer.innerHTML = "";
   womensContainer.innerHTML = "";
   walletContainer.innerHTML = "";
@@ -691,19 +694,23 @@ function updateHeaderState() {
 window.addEventListener("scroll", updateHeaderState, { passive: true });
 updateHeaderState();
 
-discoverButton.addEventListener("click", () => {
-  document.querySelector("#mujer").scrollIntoView({ behavior: "smooth" });
+discoverButton?.addEventListener("click", () => {
+  document.querySelector("#mujer")?.scrollIntoView({ behavior: "smooth" });
 });
 
 if (window.location.hash) {
   history.replaceState(null, "", window.location.pathname + window.location.search);
 }
 
-setInterval(() => {
-  heroSlides[activeSlide].classList.remove("is-active");
-  activeSlide = (activeSlide + 1) % heroSlides.length;
-  heroSlides[activeSlide].classList.add("is-active");
-}, 4500);
+if (heroSlides.length > 1) {
+  setInterval(() => {
+    heroSlides[activeSlide].classList.remove("is-active");
+    activeSlide = (activeSlide + 1) % heroSlides.length;
+    heroSlides[activeSlide].classList.add("is-active");
+  }, 4500);
+}
+
+window.dcostaCreateCard = createProductCard;
 
 async function initStorefront() {
   allProducts = await storeApi.getProducts();

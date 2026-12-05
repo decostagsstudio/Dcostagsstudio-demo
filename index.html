@@ -14,6 +14,7 @@
 <link rel="icon" href="assets/brand/favicon.png" type="image/png">
 <link rel="apple-touch-icon" href="assets/brand/favicon.png">
 <link rel="stylesheet" href="styles/main.css">
+<link rel="stylesheet" href="styles/tienda.css">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -36,6 +37,8 @@
 <script defer src="data/catalog.js"></script>
 <script defer src="scripts/runtime-config.js"></script>
 <script defer src="scripts/store-api.js"></script>
+<script defer src="scripts/tienda-shared.js"></script>
+<script defer src="scripts/home.js"></script>
 <script defer src="scripts/main.js"></script>
 </head>
 
@@ -61,9 +64,8 @@
 </div>
 
 <nav class="navbar-links" aria-label="Colecciones">
-<a href="#mujer">Mujer</a>
-<a href="#hombre">Hombre</a>
-<a href="#accesorios">Accesorios</a>
+<a href="coleccion.html?cat=women">Mujer</a>
+<a href="coleccion.html?cat=men">Hombre</a>
 </nav>
 
 <div class="header-actions">
@@ -89,13 +91,14 @@
 <div class="side-menu-panel">
 <button class="side-menu-close" id="close-menu" type="button" aria-label="Cerrar menú">Cerrar</button>
 <nav class="side-menu-main" aria-label="Menú principal">
-<a href="#mujer" data-menu-link>Mujer</a>
-<a href="#hombre" data-menu-link>Hombre</a>
-<a href="#accesorios" data-menu-link>Accesorios</a>
+<a href="coleccion.html?cat=women" data-menu-link>Mujer</a>
+<a href="coleccion.html?cat=men" data-menu-link>Hombre</a>
 </nav>
-<nav class="side-menu-sub" aria-label="Accesorios">
-<a href="#carteras" data-menu-link>Carteras</a>
-<a href="#bolsos" data-menu-link>Bolsos</a>
+<nav class="side-menu-sub" aria-label="Marcas">
+<a href="coleccion.html?cat=women&amp;brand=Pieces" data-menu-link>Pieces</a>
+<a href="coleccion.html?cat=women&amp;brand=VILA" data-menu-link>VILA</a>
+<a href="coleccion.html?cat=women&amp;brand=Object%20Collectors%20Item" data-menu-link>Object</a>
+<a href="coleccion.html?cat=men&amp;brand=ONLY%20%26%20SONS" data-menu-link>ONLY &amp; SONS</a>
 </nav>
 <img class="footer-emblem" src="assets/brand/logo-emblem.png" alt="" aria-hidden="true" data-no-fallback>
 <nav class="side-menu-help" aria-label="Ayuda">
@@ -105,33 +108,6 @@
 </nav>
 </div>
 </aside>
-
-<section class="hero" aria-label="Nueva colección">
-<div class="hero-slider" aria-hidden="true">
-<span class="hero-slide is-active"></span>
-<span class="hero-slide"></span>
-<span class="hero-slide"></span>
-</div>
-<div class="overlay">
-<h1><span class="visually-hidden">DeCosta GS</span><span class="hero-logo brand-lockup" aria-hidden="true"><img class="lockup-word" src="assets/brand/logo-wordmark-white.png" alt="" data-no-fallback><img class="lockup-gs" src="assets/brand/logo-gs-bold-white.png" alt="" data-no-fallback></span></h1>
-<div class="hero-caption">
-<p>Nueva colección — Garrucha</p>
-<button class="button" id="discover-button" type="button">Ver colección</button>
-</div>
-</div>
-</section>
-
-<section class="editorial" aria-label="Colecciones">
-<a class="editorial-tile editorial-women" href="#mujer">
-<span class="editorial-label">Mujer</span>
-</a>
-<a class="editorial-tile editorial-men" href="#hombre">
-<span class="editorial-label">Hombre</span>
-</a>
-<a class="editorial-tile editorial-accessories" href="#accesorios">
-<span class="editorial-label">Accesorios</span>
-</a>
-</section>
 
 <section id="search-panel" class="search-panel" aria-hidden="true">
 <div class="search-box">
@@ -207,38 +183,44 @@
 </div>
 </section>
 
-<main>
-<section id="mujer" class="products">
-<div class="section-heading">
-<h2>Mujer</h2>
-<p>Siluetas actuales, tejidos cómodos y colores fáciles de combinar.</p>
+<main id="home-main">
+
+<section class="hero" aria-label="Nueva colección">
+<video class="hero-video" id="hero-video" muted loop playsinline autoplay preload="auto" aria-hidden="true"></video>
+<div class="overlay">
+<h1><span class="visually-hidden">DeCosta GS</span><span class="hero-logo brand-lockup" aria-hidden="true"><img class="lockup-word" src="assets/brand/logo-wordmark-white.png" alt="" data-no-fallback><img class="lockup-gs" src="assets/brand/logo-gs-bold-white.png" alt="" data-no-fallback></span></h1>
+<div class="hero-caption">
+<p>Nueva colección — Garrucha</p>
+<a class="button" href="coleccion.html?cat=women">Ver colección</a>
 </div>
-<div class="grid" id="womens-products"></div>
+</div>
 </section>
 
-<section id="hombre" class="products">
-<div class="section-heading">
-<h2>Hombre</h2>
-<p>Básicos elevados y capas ligeras para el día a día.</p>
-</div>
-<div class="grid" id="mens-products"></div>
+<section class="duo" aria-label="Mujer y hombre">
+<a class="duo-tile duo-women" href="coleccion.html?cat=women">
+<span class="duo-label">Mujer</span>
+</a>
+<a class="duo-tile duo-men" href="coleccion.html?cat=men">
+<span class="duo-label">Hombre</span>
+</a>
 </section>
 
-<section id="accesorios" class="products accessories">
-<div class="section-heading">
-<h2>Accesorios</h2>
-<p>Bolsos y carteras para completar el look.</p>
-</div>
+<section class="band band-video" data-video-slot="1" aria-hidden="true">
+<video muted loop playsinline preload="none"></video>
+</section>
 
-<div class="product-group" id="carteras">
-<h3>Carteras</h3>
-<div class="grid" id="wallet-products"></div>
-</div>
+<section class="brands" aria-label="Marcas">
+<h2 class="visually-hidden">Marcas</h2>
+<div class="brand-tiles" id="brand-tiles"></div>
+</section>
 
-<div class="product-group" id="bolsos">
-<h3>Bolsos</h3>
-<div class="grid" id="bag-products"></div>
-</div>
+<section class="band band-video" data-video-slot="2" aria-hidden="true">
+<video muted loop playsinline preload="none"></video>
+</section>
+
+<section class="split" aria-label="Selección">
+<a class="split-photo" id="split-photo" href="coleccion.html?cat=women"><span>Moda de mujer</span></a>
+<div class="split-video" data-video-slot="3"><video muted loop playsinline preload="none"></video></div>
 </section>
 
 <section class="service-notes" aria-label="Servicios">

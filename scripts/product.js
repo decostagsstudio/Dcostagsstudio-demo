@@ -304,3 +304,15 @@ window.addEventListener("storage", async (event) => {
     }
   }
 });
+
+// "Volver" goes back to the collection page the visitor came from.
+(function () {
+  const back = document.querySelector(".product-back");
+  if (!back || !document.referrer) return;
+  try {
+    const from = new URL(document.referrer);
+    if (from.origin === location.origin && /\/coleccion\.html$/.test(from.pathname)) {
+      back.href = from.pathname.replace(/^\//, "") + from.search;
+    }
+  } catch {}
+})();
